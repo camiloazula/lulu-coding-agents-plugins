@@ -1,0 +1,5 @@
+{
+  "protocol": 1,
+  "hooks": {},
+  "egress_proxy": { "server": "chrome", "arg": "--proxy-server={proxy}" }
+}

@@ -1,0 +1,10 @@
+# The last matching pattern wins. Camilo owns the root, every new plugin
+# folder and every plugin's hook declaration (what a plugin may intercept).
+# Camilo also owns every mcp.json: it carries the browser plugins' safety
+# flags (no proxy bypass, no config discovery).
+# A plugin's maintainers are added to its own line when it has any.
+
+*                       @camiloazula
+/lulu-chrome/           @camiloazula
+/*/mcp.json             @camiloazula
+/*/dev.lulu/hooks.json  @camiloazula
