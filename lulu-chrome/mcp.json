@@ -9,6 +9,7 @@
         "chrome-devtools-mcp@1.12.0",
         "--user-data-dir=${PLUGIN_DATA}/profile",
         "--chrome-arg=--proxy-bypass-list=<-loopback>",
+        "--chrome-arg=--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
         "--no-file-navigations",
         "--no-usage-statistics",
         "--no-performance-crux"

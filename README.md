@@ -30,6 +30,7 @@ that someone reviewed it.
 | Plugin | What it is |
 |---|---|
 | [`lulu-chrome`](lulu-chrome/) | Browse the web in your Chrome browser, wrapping chrome-devtools-mcp |
+| [`lulu-playwright`](lulu-playwright/) | Browse the web in a Playwright browser, wrapping the Playwright MCP server |
 
 ## How the repository works
 

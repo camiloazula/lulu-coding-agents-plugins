@@ -28,7 +28,12 @@ start downloads that package from npm.
   so.
 - A screenshot comes back as a file path. The model passes it to
   `describe_image`.
-- Every call asks for permission as any MCP tool does.
+- Every call goes through lulu's permission gate as a call that can change
+  things, since lulu believes no read-only hint a plugin's server gives. In
+  the `manual` mode each call asks you. In `auto`, the default, lulu's
+  classifier decides first and may let a call run without asking, and in
+  `bypass` every call runs. An answer of "allow for this session" stops the
+  asking for that tool.
 - A host lulu refuses is never reached. The model sees a refusal with the host
   and the reason, and the skill tells it not to try another route.
 
@@ -61,6 +66,10 @@ version: the version is pinned.
 
 ## Known Limitations
 
+- **WebRTC sends no UDP around the proxy.** `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`
+  keeps Chrome from sending WebRTC traffic straight to the network, which
+  lulu's proxy (TCP only) would never see; a page that needs direct UDP
+  media will not get it.
 - **The `local_address` session rule is not available.** The in-tree browser
   lulu used to have refused loopback and private addresses by a rule of that
   name. The proxy applies lulu's egress rules, which allow loopback by rule
