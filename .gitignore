@@ -1,0 +1,5 @@
+# The pinned lulu, cloned and built by scripts/lulu.mjs.
+/.cache/
+node_modules/
+# Built hook programs are never committed.
+**/dev.lulu/bin/

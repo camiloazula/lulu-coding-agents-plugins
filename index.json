@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "plugins": {
+    "lulu-chrome": {
+      "description": "Browse the web in your Chrome browser, wrapping chrome-devtools-mcp (Google's Chrome DevTools MCP server).",
+      "versions": [
+        "0.1.0"
+      ]
+    }
+  }
+}

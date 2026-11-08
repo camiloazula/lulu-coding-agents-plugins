@@ -1,0 +1,10 @@
+# Every plugin folder is a project; the root is the project `registry`, which
+# owns the index and release tasks. Adding a plugin means adding a line here.
+projects:
+  registry: '.'
+  lulu-chrome: 'lulu-chrome'
+
+vcs:
+  client: 'git'
+  provider: 'github'
+  defaultBranch: 'main'

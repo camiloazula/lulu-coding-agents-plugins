@@ -1,0 +1,3 @@
+# Every toolchain the plugins use. `proto use` installs them all.
+node = "26"
+moon = "2.6.5"

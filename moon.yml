@@ -1,0 +1,56 @@
+# The root project: the tasks that are about the registry, not one plugin.
+language: 'javascript'
+
+tasks:
+  # Rebuild index.json from the folders. Run it after changing a plugin.
+  index:
+    command: 'node'
+    args: ['scripts/index.mjs']
+    inputs:
+      - '/*/plugin.json'
+      - '/*/CHANGELOG.md'
+      - '/*/moon.yml'
+      - '/*/dev.lulu/hooks.json'
+      - '/.moon/workspace.yml'
+      - '/scripts/**/*'
+    outputs: ['/index.json']
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true
+      # CI checks the index; it never rewrites it (that would hide a stale
+      # index.json from `check`, which may run beside it).
+      runInCI: false
+
+  # CI: index.json is current, every plugin folder is a project with a
+  # moon.yml, every plugin.json version has a changelog heading, every hook
+  # package carries the plugin's version, and an egress_proxy names a stdio
+  # server of the plugin's mcp.json.
+  check:
+    command: 'node'
+    args: ['scripts/index.mjs', '--check']
+    inputs:
+      - '/index.json'
+      - '/*/plugin.json'
+      - '/*/mcp.json'
+      - '/*/CHANGELOG.md'
+      - '/*/moon.yml'
+      - '/*/dev.lulu/hooks.json'
+      - '/*/**/package.json'
+      - '/*/**/Cargo.toml'
+      - '/*/**/pyproject.toml'
+      - '/.moon/workspace.yml'
+      - '/scripts/**/*'
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true
+
+  # moon run registry:release -- <plugin> <x.y.z>
+  release:
+    command: 'node'
+    args: ['scripts/release.mjs']
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true
+      cache: false
+      # Interactive tasks never run in `moon ci`.
+      interactive: true
