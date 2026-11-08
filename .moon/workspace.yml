@@ -3,6 +3,7 @@
 projects:
   registry: '.'
   lulu-chrome: 'lulu-chrome'
+  lulu-playwright: 'lulu-playwright'
 
 vcs:
   client: 'git'
