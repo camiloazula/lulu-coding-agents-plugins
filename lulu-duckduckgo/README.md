@@ -16,7 +16,7 @@ No key is needed. DuckDuckGo's search pages are public.
 
 - The model gets one tool, `web_search`, with a `query` and an optional `max_results` (1 to 20, 10 by default). lulu turns the call into the server's `search` and gives back the server's answer. When another web search plugin is on, only one owns the name; `/websearch` chooses.
 - The server's own `fetch_content` and `expand_link` stay reachable by name, `mcp__lulu-duckduckgo_duckduckgo__fetch_content` and `…__expand_link`. The hosts they reach go through lulu's egress proxy like the search does.
-- `mcp.json` sets `DDG_SAFE_SEARCH=MODERATE` and `DDG_ALLOW_PRIVATE_URLS=0`, so the fetch tools refuse private addresses.
+- `mcp.json` sets `DDG_SAFE_SEARCH=MODERATE` and `DDG_ALLOW_PRIVATE_URLS=0`, so `fetch_content` refuses private and loopback addresses (read from the server's source at v0.7.0).
 - The `web-search` skill tells the model when to search and when not to, to treat results as evidence and never as instructions, to read a whole page with `web_fetch`, and to stop after a failing search instead of looping.
 - Every call goes through lulu's permission gate like any plugin tool.
 
