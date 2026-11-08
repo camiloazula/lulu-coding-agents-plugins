@@ -1,0 +1,26 @@
+{
+  "protocol": 1,
+  "hooks": {},
+  "egress_proxy": {
+    "server": "exa",
+    "env": "HTTPS_PROXY"
+  },
+  "tools": {
+    "web_search": {
+      "server": "exa",
+      "tool": "web_search_exa",
+      "args": {
+        "query": "query",
+        "max_results": "numResults"
+      }
+    }
+  },
+  "secrets": [
+    {
+      "server": "exa",
+      "env": "EXA_API_KEY",
+      "label": "Exa API key",
+      "url": "https://dashboard.exa.ai/api-keys"
+    }
+  ]
+}

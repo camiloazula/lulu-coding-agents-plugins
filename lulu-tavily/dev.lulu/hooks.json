@@ -1,0 +1,27 @@
+{
+  "protocol": 1,
+  "hooks": {},
+  "egress_proxy": {
+    "server": "tavily",
+    "env": "HTTPS_PROXY"
+  },
+  "tools": {
+    "web_search": {
+      "server": "tavily",
+      "tool": "tavily_search",
+      "args": {
+        "query": "query",
+        "max_results": "max_results"
+      }
+    }
+  },
+  "secrets": [
+    {
+      "server": "tavily",
+      "env": "TAVILY_API_KEY",
+      "label": "Tavily API key",
+      "url": "https://app.tavily.com",
+      "optional": true
+    }
+  ]
+}

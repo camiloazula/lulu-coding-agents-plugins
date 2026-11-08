@@ -1,0 +1,16 @@
+# No code in this plugin: its one task asks lulu to accept it.
+language: 'unknown'
+
+tasks:
+  check:
+    command: 'node'
+    args:
+      - 'scripts/check.mjs'
+      - '$project'
+    inputs:
+      - '/lulu-exa/**/*'
+      - '/LULU_REV'
+      - '/scripts/**/*'
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true

@@ -1,0 +1,26 @@
+{
+  "protocol": 1,
+  "hooks": {},
+  "egress_proxy": {
+    "server": "brave",
+    "env": "HTTPS_PROXY"
+  },
+  "tools": {
+    "web_search": {
+      "server": "brave",
+      "tool": "brave_web_search",
+      "args": {
+        "query": "query",
+        "max_results": "count"
+      }
+    }
+  },
+  "secrets": [
+    {
+      "server": "brave",
+      "env": "BRAVE_API_KEY",
+      "label": "Brave Search API key",
+      "url": "https://api-dashboard.search.brave.com"
+    }
+  ]
+}

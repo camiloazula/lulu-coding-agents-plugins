@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lulu-tavily",
+  "version": "0.1.0",
+  "description": "Search the web with Tavily, wrapping tavily-mcp (Tavily's MCP server).",
+  "license": "MIT OR Apache-2.0"
+}

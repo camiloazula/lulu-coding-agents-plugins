@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "duckduckgo": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "duckduckgo-mcp-server@0.7.0"
+      ],
+      "env": {
+        "DDG_SAFE_SEARCH": "MODERATE",
+        "DDG_ALLOW_PRIVATE_URLS": "0"
+      }
+    }
+  }
+}
