@@ -1,5 +1,8 @@
 {
   "protocol": 1,
   "hooks": {},
-  "egress_proxy": { "server": "playwright", "arg": "--proxy-server=http://{proxy}" }
+  "egress_proxy": { "server": "playwright", "arg": "--proxy-server=http://{proxy}" },
+  "outside_sandbox": [
+    { "server": "playwright", "why": "Chromium runs its own sandbox, which macOS cannot start inside lulu's" }
+  ]
 }

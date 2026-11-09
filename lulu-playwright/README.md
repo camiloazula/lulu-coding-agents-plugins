@@ -60,6 +60,12 @@ to every browser context it opens. Every host the browser reaches, whether by
 `browser_navigate`, a redirect, a clicked link, a frame or a meta refresh, is
 judged by lulu first. A refused host never connects.
 
+The same file declares the server `outside_sandbox`: lulu starts every other
+plugin program in its OS sandbox, but Chromium runs its own sandbox, and macOS
+refuses to start one inside another (Chromium exits). Chromium's own sandbox
+is the stronger guard against a hostile page, so it is the one kept. lulu says
+so when the plugin is installed and on the server's line in Settings › Plugins.
+
 Chromium normally skips any proxy for `localhost`, `127.0.0.0/8` and link-local
 addresses (`169.254.0.0/16`, where cloud metadata services live). Playwright
 turns that off itself: whenever it is given a proxy, it adds Chromium's

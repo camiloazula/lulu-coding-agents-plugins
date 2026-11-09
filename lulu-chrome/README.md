@@ -49,6 +49,12 @@ off Chrome's built-in habit of skipping any proxy for `localhost`, `127.0.0.0/8`
 `0.0.0.0` and link-local addresses (`169.254.0.0/16`, where cloud metadata
 services live). Without it, those addresses would never reach the proxy.
 
+The same file declares the server `outside_sandbox`: lulu starts every other
+plugin program in its OS sandbox, but Chrome runs its own sandbox, and macOS
+refuses to start one inside another (Chrome exits). Chrome's own sandbox is
+the stronger guard against a hostile page, so it is the one kept. lulu says so
+when the plugin is installed and on the server's line in Settings › Plugins.
+
 The other flags in `mcp.json`: `--user-data-dir=${PLUGIN_DATA}/profile` keeps
 the browser profile in the plugin's data folder (a login survives a restart;
 `lulu plugin remove --data` erases it), `--no-file-navigations` refuses
