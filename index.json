@@ -1,6 +1,12 @@
 {
   "version": 1,
   "plugins": {
+    "lulu-brave": {
+      "description": "Search the web with Brave Search, wrapping @brave/brave-search-mcp-server (Brave's MCP server).",
+      "versions": [
+        "0.1.0"
+      ]
+    },
     "lulu-chrome": {
       "description": "Browse the web in your Chrome browser, wrapping chrome-devtools-mcp (Google's Chrome DevTools MCP server).",
       "versions": [
@@ -8,8 +14,26 @@
         "0.1.0"
       ]
     },
+    "lulu-duckduckgo": {
+      "description": "Search the web with DuckDuckGo, wrapping duckduckgo-mcp-server (Nick Clyde's MCP server).",
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    "lulu-exa": {
+      "description": "Search the web with Exa, wrapping exa-mcp-server (Exa's MCP server).",
+      "versions": [
+        "0.1.0"
+      ]
+    },
     "lulu-playwright": {
       "description": "Browse the web in a Playwright browser, wrapping the Playwright MCP server (Microsoft's @playwright/mcp).",
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    "lulu-tavily": {
+      "description": "Search the web with Tavily, wrapping tavily-mcp (Tavily's MCP server).",
       "versions": [
         "0.1.0"
       ]

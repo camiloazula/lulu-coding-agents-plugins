@@ -31,6 +31,10 @@ that someone reviewed it.
 |---|---|
 | [`lulu-chrome`](lulu-chrome/) | Browse the web in your Chrome browser, wrapping chrome-devtools-mcp |
 | [`lulu-playwright`](lulu-playwright/) | Browse the web in a Playwright browser, wrapping the Playwright MCP server |
+| [`lulu-tavily`](lulu-tavily/) | Search the web with Tavily, wrapping tavily-mcp |
+| [`lulu-exa`](lulu-exa/) | Search the web with Exa, wrapping exa-mcp-server |
+| [`lulu-brave`](lulu-brave/) | Search the web with Brave Search, wrapping the Brave MCP server |
+| [`lulu-duckduckgo`](lulu-duckduckgo/) | Search the web with DuckDuckGo, no key, wrapping duckduckgo-mcp-server |
 
 ## How the repository works
 

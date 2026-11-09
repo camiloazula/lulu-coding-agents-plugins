@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lulu-brave",
+  "version": "0.1.0",
+  "description": "Search the web with Brave Search, wrapping @brave/brave-search-mcp-server (Brave's MCP server).",
+  "license": "MIT OR Apache-2.0"
+}
