@@ -8,7 +8,7 @@ the lines in `dev.lulu/hooks.json` that tie the server to lulu.
 lulu plugin add lulu-duckduckgo
 ```
 
-You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/), and both are yours to install: lulu ships neither. The server runs as `uvx duckduckgo-mcp-server@0.7.0`, so the first start downloads that package from PyPI.
+You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/), and both are yours to install: lulu ships neither. The server runs as `uvx --from 'duckduckgo-mcp-server[browser]==0.7.0' duckduckgo-mcp-server`, so the first start downloads that package and its `browser` extra (curl_cffi) from PyPI.
 
 No key is needed. DuckDuckGo's search pages are public.
 
@@ -34,6 +34,7 @@ The `tools` entry makes the server's `search` the answer to lulu's `web_search`:
 - **The version is pinned.** The server is `duckduckgo-mcp-server@0.7.0`. A newer one is a new release of this plugin, after reading its notes.
 - **There is no hosted remote server.** The plugin starts a local process (`uvx`) and does not use DuckDuckGo's hosted MCP endpoint.
 - **Other clients run it unproxied.** Codex, Cursor and the others read `plugin.json`, the skill and `mcp.json`, and ignore `dev.lulu/`. There the server starts without the proxy and without the `web_search` alias. The guarantee is lulu's to give.
+- **The `browser` extra is what makes search work.** DuckDuckGo answers the server's plain httpx request with an HTTP 202 block page. The server then retries through curl_cffi, which presents Chrome's TLS fingerprint, and curl_cffi ships only in the `browser` extra. Without it every search comes back empty. curl_cffi's libcurl reads `HTTPS_PROXY` itself, so the retry goes through lulu's proxy too.
 - **The proxy judges the server's network use.** The server is a program that reaches the network on its own, so lulu judges its hosts through the proxy it sets in `HTTPS_PROXY`. That covers only what honours the variable. `uvx` fetching the package at first start happens before the server runs and is not guarded.
 - **Results can be sparse or rate-limited.** The server scrapes DuckDuckGo's no-JavaScript pages, which are not an API. A burst of searches may come back empty for a while.
 - **This plugin is not DuckDuckGo's.** It wraps an independent project that scrapes the site.

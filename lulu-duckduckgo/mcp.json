@@ -5,7 +5,9 @@
       "type": "stdio",
       "command": "uvx",
       "args": [
-        "duckduckgo-mcp-server@0.7.0"
+        "--from",
+        "duckduckgo-mcp-server[browser]==0.7.0",
+        "duckduckgo-mcp-server"
       ],
       "env": {
         "DDG_SAFE_SEARCH": "MODERATE",
