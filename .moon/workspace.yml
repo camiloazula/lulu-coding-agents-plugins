@@ -7,7 +7,6 @@ projects:
   lulu-tavily: 'lulu-tavily'
   lulu-exa: 'lulu-exa'
   lulu-brave: 'lulu-brave'
-  lulu-duckduckgo: 'lulu-duckduckgo'
 
 vcs:
   client: 'git'
