@@ -15,13 +15,6 @@
         "0.1.0"
       ]
     },
-    "lulu-duckduckgo": {
-      "description": "Search the web with DuckDuckGo, wrapping duckduckgo-mcp-server (Nick Clyde's MCP server).",
-      "versions": [
-        "0.2.0",
-        "0.1.0"
-      ]
-    },
     "lulu-exa": {
       "description": "Search the web with Exa, wrapping exa-mcp-server (Exa's MCP server).",
       "versions": [
