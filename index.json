@@ -18,6 +18,7 @@
     "lulu-duckduckgo": {
       "description": "Search the web with DuckDuckGo, wrapping duckduckgo-mcp-server (Nick Clyde's MCP server).",
       "versions": [
+        "0.2.0",
         "0.1.0"
       ]
     },
