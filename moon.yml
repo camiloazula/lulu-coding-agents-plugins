@@ -23,8 +23,10 @@ tasks:
 
   # CI: index.json is current, every plugin folder is a project with a
   # moon.yml, every plugin.json version has a changelog heading, every hook
-  # package carries the plugin's version, and an egress_proxy names a stdio
-  # server of the plugin's mcp.json.
+  # package carries the plugin's version, an egress_proxy names a stdio
+  # server of the plugin's mcp.json, every server name and alias tool follows
+  # GUIDELINES 12 and 13 (scripts/names.mjs), and every search server's lib.mjs
+  # equals shared/search-server/lib.mjs.
   check:
     command: 'node'
     args: ['scripts/index.mjs', '--check']
@@ -38,7 +40,38 @@ tasks:
       - '/*/**/package.json'
       - '/*/**/Cargo.toml'
       - '/*/**/pyproject.toml'
+      - '/shared/search-server/lib.mjs'
+      - '/*/server/main.mjs'
+      - '/*/server/lib.mjs'
       - '/.moon/workspace.yml'
+      - '/scripts/**/*'
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true
+
+  # Copy shared/search-server/lib.mjs into every search plugin's server folder.
+  # Run it after editing the shared library.
+  sync:
+    command: 'node'
+    args: ['scripts/search-server.mjs', '--write']
+    inputs:
+      - '/shared/search-server/lib.mjs'
+      - '/*/server/main.mjs'
+    outputs: ['/*/server/lib.mjs']
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true
+      runInCI: false
+
+  # The shared library's and the scripts' tests (node --test, no network).
+  test:
+    command: 'node'
+    args:
+      - '--test'
+      - 'shared/search-server/test/*.test.mjs'
+      - 'scripts/test/*.test.mjs'
+    inputs:
+      - '/shared/search-server/**/*'
       - '/scripts/**/*'
     toolchains: 'system'
     options:

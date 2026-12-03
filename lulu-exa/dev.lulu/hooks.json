@@ -2,22 +2,22 @@
   "protocol": 1,
   "hooks": {},
   "egress_proxy": {
-    "server": "exa",
+    "server": "lulu-exa",
     "env": "HTTPS_PROXY"
   },
   "tools": {
     "web_search": {
-      "server": "exa",
-      "tool": "web_search_exa",
+      "server": "lulu-exa",
+      "tool": "search",
       "args": {
         "query": "query",
-        "max_results": "numResults"
+        "max_results": "max_results"
       }
     }
   },
   "secrets": [
     {
-      "server": "exa",
+      "server": "lulu-exa",
       "env": "EXA_API_KEY",
       "label": "Exa API key",
       "url": "https://dashboard.exa.ai/api-keys"

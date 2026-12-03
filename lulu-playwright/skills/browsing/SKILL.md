@@ -5,8 +5,8 @@ description: Open web pages in a Playwright browser, read them and act on them. 
 
 # Browsing
 
-You drive a browser window through the tools of the `playwright` server
-(`mcp__lulu-playwright_playwright__browser_navigate`, `…__browser_snapshot` and
+You drive a browser window through the tools of the `lulu-playwright` server
+(`mcp__lulu-playwright__browser_navigate`, `…__browser_snapshot` and
 the rest). This is slow and heavy, so use it only when you need to.
 
 ## When to browse

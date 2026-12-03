@@ -2,13 +2,13 @@
   "protocol": 1,
   "hooks": {},
   "egress_proxy": {
-    "server": "tavily",
+    "server": "lulu-tavily",
     "env": "HTTPS_PROXY"
   },
   "tools": {
     "web_search": {
-      "server": "tavily",
-      "tool": "tavily_search",
+      "server": "lulu-tavily",
+      "tool": "search",
       "args": {
         "query": "query",
         "max_results": "max_results"
@@ -17,11 +17,10 @@
   },
   "secrets": [
     {
-      "server": "tavily",
+      "server": "lulu-tavily",
       "env": "TAVILY_API_KEY",
       "label": "Tavily API key",
-      "url": "https://app.tavily.com",
-      "optional": true
+      "url": "https://app.tavily.com"
     }
   ]
 }

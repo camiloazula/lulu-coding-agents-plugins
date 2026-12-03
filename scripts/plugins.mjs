@@ -118,7 +118,9 @@ function tomlVersion(text, section) {
 /**
  * Why a plugin's `egress_proxy` guards nothing, or `null`: it must name a
  * `stdio` server of the plugin's `mcp.json`. lulu only reports such a stanza,
- * and the server then runs unguarded, so the registry refuses it.
+ * and the server then runs unguarded, so the registry refuses it. A server that
+ * `mcp.json` does not have is reported with every other `server` field by
+ * `nameProblems` (names.mjs), not here.
  */
 export function egressProblem(name) {
   const hooksPath = join(root, name, 'dev.lulu', 'hooks.json');
@@ -128,7 +130,7 @@ export function egressProblem(name) {
   const mcpPath = join(root, name, 'mcp.json');
   const servers = existsSync(mcpPath) ? (readJson(mcpPath).mcpServers ?? {}) : {};
   const server = Object.hasOwn(servers, stanza?.server) ? servers[stanza.server] : undefined;
-  if (!server) return `egress_proxy names the server ${JSON.stringify(stanza?.server)}, which mcp.json does not have`;
+  if (!server) return null;
   if ((server.type ?? 'stdio') !== 'stdio') {
     return `egress_proxy names the server ${stanza.server}, which is not a stdio server lulu spawns`;
   }

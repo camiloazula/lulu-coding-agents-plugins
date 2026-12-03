@@ -2,22 +2,22 @@
   "protocol": 1,
   "hooks": {},
   "egress_proxy": {
-    "server": "brave",
+    "server": "lulu-brave",
     "env": "HTTPS_PROXY"
   },
   "tools": {
     "web_search": {
-      "server": "brave",
-      "tool": "brave_web_search",
+      "server": "lulu-brave",
+      "tool": "search",
       "args": {
         "query": "query",
-        "max_results": "count"
+        "max_results": "max_results"
       }
     }
   },
   "secrets": [
     {
-      "server": "brave",
+      "server": "lulu-brave",
       "env": "BRAVE_API_KEY",
       "label": "Brave Search API key",
       "url": "https://api-dashboard.search.brave.com"

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "lulu-chrome",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Browse the web in your Chrome browser, wrapping chrome-devtools-mcp (Google's Chrome DevTools MCP server).",
   "license": "MIT OR Apache-2.0"
 }

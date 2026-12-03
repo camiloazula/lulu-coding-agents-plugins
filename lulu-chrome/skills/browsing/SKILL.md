@@ -5,8 +5,8 @@ description: Open web pages in the user's Chrome, read them and act on them. Use
 
 # Browsing
 
-You drive a Chrome window through the tools of the `chrome` server
-(`mcp__lulu-chrome_chrome__navigate_page`, `…__take_snapshot` and the rest).
+You drive a Chrome window through the tools of the `lulu-chrome` server
+(`mcp__lulu-chrome__navigate_page`, `…__take_snapshot` and the rest).
 This is slow and heavy, so use it only when you need to.
 
 ## When to browse
