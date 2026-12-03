@@ -3,13 +3,15 @@
 // shapes in https://docs.exa.ai/reference/search; no test touches the network.
 
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import https from 'node:https';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
-import { handleMessage } from '../server/lib.mjs';
+import { handleMessage, SUPPORTED_PROTOCOLS } from '../server/lib.mjs';
 import { buildRequest, ENDPOINT, makeSearch, parseResponse } from '../server/main.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -217,5 +219,92 @@ test('contract: with HTTPS_PROXY set the program tunnels through it and never co
     assert.ok(!JSON.stringify(replies).includes(KEY));
   } finally {
     await new Promise((resolve) => proxy.close(resolve));
+  }
+});
+
+test('contract: lulu\'s own protocol version gets a version this server supports', async () => {
+  const { replies } = await runServer([
+    { ...initialize, params: { ...initialize.params, protocolVersion: '2026-07-28' } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+  ]);
+  assert.ok(SUPPORTED_PROTOCOLS.includes(replies[0].result.protocolVersion), replies[0].result.protocolVersion);
+  assert.equal(replies[1].result.tools[0].name, 'search');
+});
+
+test('contract: a client reply with no method is ignored, not answered with an error', async () => {
+  const { replies } = await runServer([
+    initialize,
+    { jsonrpc: '2.0', id: 'x', result: {} },
+    { jsonrpc: '2.0', id: 3, method: 'ping' },
+  ]);
+  assert.deepEqual(replies.map((reply) => reply.id), [1, 3]);
+});
+
+test('contract: with HTTPS_PROXY set a search succeeds through the tunnel and only through it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lulu-exa-test-'));
+  const made = spawnSync(
+    'openssl',
+    [
+      'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+      '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem'),
+      '-subj', '/CN=api.exa.ai', '-addext', 'subjectAltName=DNS:api.exa.ai',
+    ],
+    { stdio: 'ignore' },
+  );
+  if (made.status !== 0) {
+    rmSync(dir, { recursive: true, force: true });
+    return; // no openssl: the 403 test above still covers the tunnel's refusal
+  }
+  const seenRequests = [];
+  let originConnections = 0;
+  const origin = https.createServer(
+    { key: readFileSync(join(dir, 'key.pem')), cert: readFileSync(join(dir, 'cert.pem')) },
+    (request, response) => {
+      let body = '';
+      request.on('data', (chunk) => (body += chunk));
+      request.on('end', () => {
+        seenRequests.push({ method: request.method, path: request.url, key: request.headers['x-api-key'], body });
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(fixture('response.json'));
+      });
+    },
+  );
+  origin.on('connection', () => (originConnections += 1));
+  await new Promise((resolve) => origin.listen(0, '127.0.0.1', resolve));
+  const connects = [];
+  const proxy = net.createServer((client) => {
+    client.on('error', () => {});
+    client.once('data', (chunk) => {
+      connects.push(chunk.toString('latin1').split('\r\n')[0]);
+      const upstream = net.connect(origin.address().port, '127.0.0.1', () => {
+        client.write('HTTP/1.1 200 Connection established\r\n\r\n');
+        client.pipe(upstream);
+        upstream.pipe(client);
+      });
+      upstream.on('error', () => client.destroy());
+      client.on('close', () => upstream.destroy());
+    });
+  });
+  await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+  try {
+    // api.exa.ai is not reachable from a test: only the proxy maps it to the fake origin.
+    const { replies } = await runServer(
+      [initialize, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'search', arguments: { query: 'node test runner', max_results: 5 } } }],
+      { EXA_API_KEY: KEY, HTTPS_PROXY: `http://127.0.0.1:${proxy.address().port}`, NODE_EXTRA_CA_CERTS: join(dir, 'cert.pem') },
+    );
+    assert.deepEqual(connects, ['CONNECT api.exa.ai:443 HTTP/1.1']);
+    assert.equal(originConnections, 1);
+    assert.equal(seenRequests.length, 1);
+    assert.equal(seenRequests[0].method, 'POST');
+    assert.equal(seenRequests[0].path, '/search');
+    assert.equal(seenRequests[0].key, KEY);
+    assert.deepEqual(JSON.parse(seenRequests[0].body), { ...JSON.parse(fixture('request.json')) });
+    assert.equal(replies[1].result.isError, undefined);
+    assert.match(replies[1].result.content[0].text, /^1\. Test runner \| Node\.js v26 Documentation\n/);
+  } finally {
+    proxy.close();
+    origin.closeAllConnections();
+    await new Promise((resolve) => origin.close(resolve));
+    rmSync(dir, { recursive: true, force: true });
   }
 });

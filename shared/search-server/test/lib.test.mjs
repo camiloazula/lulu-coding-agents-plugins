@@ -6,6 +6,7 @@ import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import {
   clip,
+  cut,
   formatResults,
   handleMessage,
   MAX_RESULTS,
@@ -307,4 +308,67 @@ test('serve writes only protocol lines to its output', async () => {
   await h.done;
   assert.equal(h.lines.length, 1);
   assert.equal(h.lines[0].result.isError, true);
+});
+
+// --- text that is always well formed ---
+
+const EMOJI = '\u{1F600}'; // two UTF-16 units
+const lone = (text) => /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text);
+
+test('cut and clip never stop inside a surrogate pair, whichever side the cut falls', () => {
+  for (let before = 0; before < 6; before += 1) {
+    const text = `${'a'.repeat(before)}${EMOJI}${'b'.repeat(10)}`;
+    for (let limit = 0; limit < text.length; limit += 1) {
+      assert.ok(!lone(cut(text, limit)), `cut ${before}/${limit}`);
+      assert.ok(!lone(clip(text, limit)), `clip ${before}/${limit}`);
+      assert.ok(clip(text, limit).length <= Math.max(limit, 0), `length ${before}/${limit}`);
+    }
+  }
+});
+
+test('an emoji straddling the cut of a title, URL, snippet or the total leaves the text well formed', () => {
+  for (let before = 190; before < 205; before += 1) {
+    const pad = 'a'.repeat(before);
+    const text = formatResults('q', [
+      { title: pad + EMOJI + EMOJI, url: `https://e.com/${'u'.repeat(280)}${EMOJI}`, snippet: pad + EMOJI + EMOJI },
+    ]);
+    assert.ok(!lone(text), `entry ${before}`);
+  }
+  for (let before = 2900; before < 3010; before += 1) {
+    const results = [{ title: 'T', url: 'https://e.com', snippet: 'x' }];
+    // One huge entry would be cut by the title and snippet caps, so fill the total with many.
+    const many = Array.from({ length: 30 }, (_, i) => ({ title: `${'t'.repeat(before % 200)}${EMOJI}`, url: `https://e.com/${i}`, snippet: EMOJI.repeat(100) }));
+    const text = formatResults('q', many.concat(results));
+    assert.ok(!lone(text), `total ${before}`);
+    assert.ok(text.length <= TEXT_LIMIT);
+  }
+  for (let before = 195; before < 205; before += 1) {
+    const text = formatResults(`${'q'.repeat(before)}${EMOJI}${EMOJI}`, []);
+    assert.ok(!lone(text), `query ${before}`);
+  }
+});
+
+test('whatever reaches the output is well formed, even a lone surrogate in a result or an error', async () => {
+  const bad = 'x\ud83dy';
+  const reply = await handleMessage(call({ query: 'x' }), server(async () => [{ title: bad, url: `https://e.com/${bad}`, snippet: bad }]));
+  assert.ok(!lone(reply.result.content[0].text));
+  const failed = await handleMessage(call({ query: 'x' }), server(async () => { throw new Error(`broke ${bad}`); }));
+  assert.ok(!lone(failed.result.content[0].text));
+});
+
+test('serve writes no lone surrogate escape, so a strict JSON reader accepts every line', async () => {
+  const h = harness(async () => [{ title: 'T\ud83d', url: 'https://e.com', snippet: `${'a'.repeat(198)}${EMOJI}` }]);
+  const raw = [];
+  h.input.write(`${JSON.stringify(call({ query: 'x' }))}\n`);
+  h.input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: `m${'z'.repeat(78)}${EMOJI}` })}\n`);
+  h.input.end();
+  await h.done;
+  for (const line of h.lines) raw.push(JSON.stringify(line));
+  assert.equal(raw.length, 2);
+  assert.ok(raw.every((line) => !/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])/i.test(line)), raw.join('\n'));
+});
+
+test('a JSON-RPC reply from the client (no method) is ignored', async () => {
+  assert.equal(await handleMessage({ jsonrpc: '2.0', id: 1, result: {} }, server()), null);
+  assert.equal(await handleMessage({ jsonrpc: '2.0', id: 1, error: { code: -1, message: 'x' } }, server()), null);
 });

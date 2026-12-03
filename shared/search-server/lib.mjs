@@ -89,11 +89,20 @@ export function parseArguments(args) {
 
 const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 
+/** `text` cut to at most `limit` characters, never inside a surrogate pair. */
+export function cut(text, limit) {
+  if (text.length <= limit) return text;
+  let end = Math.max(0, limit);
+  const last = text.charCodeAt(end - 1);
+  if (end > 0 && last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return text.slice(0, end);
+}
+
 /** `text` cut to at most `limit` characters, with "..." when it was cut. */
 export function clip(text, limit) {
   if (text.length <= limit) return text;
-  if (limit <= 3) return text.slice(0, limit);
-  return `${text.slice(0, limit - 3).trimEnd()}...`;
+  if (limit <= 3) return cut(text, limit);
+  return `${cut(text, limit - 3).trimEnd()}...`;
 }
 
 /**
@@ -157,10 +166,18 @@ export function proxyFrom(env = process.env) {
   return { host: url.hostname.replace(/^\[|\]$/g, ''), port, auth };
 }
 
-/** An HTTP CONNECT to `proxy` for `host:port`; resolves with the open socket. */
-export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS) {
+/** `host` as it is written in a CONNECT line: an IPv6 literal gets brackets. */
+const authority = (host, port) => `${host.includes(':') ? `[${host}]` : host}:${port}`;
+
+/**
+ * An HTTP CONNECT to `proxy` for `host:port`; resolves with the open socket.
+ * `track(socket)` is called with the socket as soon as it exists, so a caller
+ * with a deadline can destroy it.
+ */
+export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS, track = () => {}) {
   return new Promise((resolve, reject) => {
     const socket = net.connect({ host: proxy.host, port: proxy.port });
+    track(socket);
     let head = Buffer.alloc(0);
     const fail = (message) => {
       socket.destroy();
@@ -168,8 +185,11 @@ export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS
     };
     socket.setTimeout(timeoutMs, () => fail('The proxy did not answer in time.'));
     socket.once('error', () => fail('Could not reach the proxy.'));
+    // The proxy hung up before it answered.
+    socket.once('close', () => fail('The proxy closed the connection.'));
+    socket.once('end', () => fail('The proxy closed the connection.'));
     socket.once('connect', () => {
-      const lines = [`CONNECT ${host}:${port} HTTP/1.1`, `Host: ${host}:${port}`];
+      const lines = [`CONNECT ${authority(host, port)} HTTP/1.1`, `Host: ${authority(host, port)}`];
       if (proxy.auth) lines.push(`Proxy-Authorization: ${proxy.auth}`);
       socket.write(`${lines.join('\r\n')}\r\n\r\n`);
     });
@@ -187,14 +207,16 @@ export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS
         fail(`The proxy refused the connection to ${host} (${code ? `status ${code}` : 'no valid answer'}).`);
         return;
       }
-      socket.setTimeout(0);
-      socket.removeAllListeners('error');
       // Bytes after the headers would belong to the tunnel. A proxy sends none
       // before the TLS handshake; refuse rather than guess.
       if (head.length > end + 4) {
         fail('The proxy sent data before the handshake.');
         return;
       }
+      socket.setTimeout(0);
+      socket.removeAllListeners('error');
+      socket.removeAllListeners('close');
+      socket.removeAllListeners('end');
       resolve(socket);
     };
     socket.on('data', onData);
@@ -206,11 +228,14 @@ export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS
  *
  * With HTTPS_PROXY set the request goes through an HTTP CONNECT tunnel to that
  * proxy and TLS runs over the tunnel. If the tunnel fails, the call fails: there
- * is never a direct connection when a proxy was asked for. With no proxy it
+ * is never a direct connection when a proxy was asked for, and a plain `http:`
+ * address is refused rather than sent around the proxy. With no proxy it
  * connects directly.
  *
- * `options.env` replaces `process.env`, `options.ca` adds trusted certificates
- * (tests), and `options.timeoutMs` bounds the whole call.
+ * `timeoutMs` is one deadline for the whole call: connecting, the tunnel, the
+ * request and the answer. When it passes, every socket is destroyed.
+ * `options.env` replaces `process.env`. `options.ca`, for tests, replaces the
+ * trusted root certificates.
  */
 export async function httpsRequest({ url, method = 'GET', headers = {}, body, env, ca, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const target = new URL(url);
@@ -218,52 +243,77 @@ export async function httpsRequest({ url, method = 'GET', headers = {}, body, en
   if (!secure && target.protocol !== 'http:') throw new Error('Only http and https addresses are supported.');
   const port = Number(target.port || (secure ? 443 : 80));
   const host = target.hostname.replace(/^\[|\]$/g, '');
-  const proxy = secure ? proxyFrom(env ?? process.env) : null;
-  const deadline = Date.now() + timeoutMs;
-
-  const requestOptions = {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-length': Buffer.byteLength(body) }) },
-    path: `${target.pathname}${target.search}`,
-    host,
-    port,
-    servername: host,
-    ca,
-    agent: false,
-  };
-  if (proxy) {
-    const raw = await connectThrough(proxy, host, port, timeoutMs);
-    const secureSocket = tls.connect({ socket: raw, servername: net.isIP(host) ? undefined : host, ca });
-    requestOptions.createConnection = () => secureSocket;
-  }
-  const lib = secure ? https : http;
+  const proxy = proxyFrom(env ?? process.env);
+  if (proxy && !secure) throw new Error('A plain http address is refused while HTTPS_PROXY is set.');
 
   return new Promise((resolve, reject) => {
-    const request = lib.request(requestOptions, (response) => {
-      const chunks = [];
-      let size = 0;
-      response.on('data', (chunk) => {
-        size += chunk.length;
-        if (size > BODY_LIMIT) {
-          request.destroy(new Error('The answer was too large.'));
-          return;
-        }
-        chunks.push(chunk);
+    const sockets = new Set();
+    let request;
+    let done = false;
+    const finish = (settle, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      // Whatever the outcome, nothing of ours stays open: not the TLS socket and
+      // not the raw one under it.
+      for (const socket of sockets) socket.destroy();
+      request?.destroy();
+      settle(value);
+    };
+    const abort = (error) => finish(reject, error);
+    const timer = setTimeout(() => abort(new Error('The request timed out.')), timeoutMs);
+    const track = (socket) => {
+      sockets.add(socket);
+      // A socket's error reaches the request; this keeps one from crashing us.
+      socket.on('error', () => {});
+      return socket;
+    };
+
+    const start = async () => {
+      const requestOptions = {
+        method,
+        headers: { ...headers, ...(body === undefined ? {} : { 'content-length': Buffer.byteLength(body) }) },
+        path: `${target.pathname}${target.search}`,
+        host,
+        port,
+        servername: net.isIP(host) ? undefined : host,
+        ca,
+      };
+      if (proxy) {
+        const raw = track(await connectThrough(proxy, host, port, timeoutMs, track));
+        const secureSocket = track(
+          tls.connect({ socket: raw, host, servername: net.isIP(host) ? undefined : host, ca }),
+        );
+        // A request on a default agent builds its own socket and ignores
+        // `createConnection`; an agent of ours hands out the tunnelled one.
+        const agent = new https.Agent({ keepAlive: false });
+        agent.createConnection = () => secureSocket;
+        requestOptions.agent = agent;
+      } else {
+        requestOptions.agent = false;
+      }
+      request = (secure ? https : http).request(requestOptions, (response) => {
+        const chunks = [];
+        let size = 0;
+        response.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > BODY_LIMIT) {
+            abort(new Error('The answer was too large.'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        response.on('end', () =>
+          finish(resolve, { status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }),
+        );
+        response.on('error', () => abort(new Error('The connection broke while reading the answer.')));
       });
-      response.on('end', () =>
-        resolve({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }),
-      );
-      response.on('error', () => reject(new Error('The connection broke while reading the answer.')));
-    });
-    request.setTimeout(Math.max(1, deadline - Date.now()), () => request.destroy(new Error('The request timed out.')));
-    request.on('error', (error) => {
-      // A Node error can name a host or a code; the message is ours, not its text.
-      reject(error.message === 'The answer was too large.' || error.message === 'The request timed out.'
-        ? error
-        : new Error(`The request failed (${error.code ?? 'connection error'}).`));
-    });
-    if (body !== undefined) request.write(body);
-    request.end();
+      request.on('socket', track);
+      request.on('error', (error) => abort(new Error(`The request failed (${error.code ?? 'connection error'}).`)));
+      if (body !== undefined) request.write(body);
+      request.end();
+    };
+    start().catch((error) => abort(error instanceof Error ? error : new Error('The request failed.')));
   });
 }
 
@@ -272,7 +322,7 @@ export async function httpsRequest({ url, method = 'GET', headers = {}, body, en
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
 const toolText = (text, isError = false) => ({
-  content: [{ type: 'text', text }],
+  content: [{ type: 'text', text: text.toWellFormed() }],
   ...(isError ? { isError: true } : {}),
 });
 
@@ -283,6 +333,8 @@ const toolText = (text, isError = false) => ({
  * whose message is safe to show the model.
  */
 export async function handleMessage(message, server) {
+  // A reply to a request of ours (it has no method): nothing to answer.
+  if (message && typeof message === 'object' && !Array.isArray(message) && typeof message.method !== 'string' && ('result' in message || 'error' in message)) return null;
   if (message === null || typeof message !== 'object' || Array.isArray(message) || typeof message.method !== 'string') {
     return rpcError(message && typeof message === 'object' && 'id' in message ? message.id : null, -32600, 'Invalid request');
   }
@@ -306,7 +358,7 @@ export async function handleMessage(message, server) {
     case 'tools/call': {
       if (isNotification) return null;
       if (params?.name !== 'search') {
-        return rpcError(id, -32602, `Unknown tool: ${String(params?.name).slice(0, 80)}`);
+        return rpcError(id, -32602, `Unknown tool: ${clip(String(params?.name), 80)}`);
       }
       const parsed = parseArguments(params.arguments);
       if (parsed.error) return rpcResult(id, toolText(parsed.error, true));
@@ -320,7 +372,7 @@ export async function handleMessage(message, server) {
     }
     default:
       if (method.startsWith('notifications/') || isNotification) return null;
-      return rpcError(id, -32601, `Method not found: ${method.slice(0, 80)}`);
+      return rpcError(id, -32601, `Method not found: ${clip(method, 80)}`);
   }
 }
 
@@ -333,7 +385,10 @@ export function serve(server, { input = process.stdin, output = process.stdout, 
     const pending = new Set();
     let buffer = '';
     let ended = false;
-    const send = (message) => output.write(`${JSON.stringify(message)}\n`);
+    // A lone surrogate would be written as \\ud83d, which a Rust JSON reader
+    // refuses, and the line would be dropped. Make every string well-formed.
+    const send = (message) =>
+      output.write(`${JSON.stringify(message, (_key, value) => (typeof value === 'string' ? value.toWellFormed() : value))}\n`);
     const finish = () => {
       if (ended && pending.size === 0) resolve();
     };

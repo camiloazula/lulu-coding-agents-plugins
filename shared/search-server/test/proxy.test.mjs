@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -35,6 +36,14 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 const listen = (server) =>
   new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const close = (server) => new Promise((resolve) => server.close(resolve));
+
+/** A port nothing listens on: a request to it can only succeed through a proxy. */
+async function deadPort() {
+  const server = net.createServer();
+  const port = await listen(server);
+  await close(server);
+  return port;
+}
 
 /** An HTTPS server that records the requests it gets. */
 async function fakeOrigin() {
@@ -80,6 +89,9 @@ async function fakeProxy({ answer = 200, upstreamPort } = {}) {
         upstream.pipe(client);
       });
       upstream.on('error', () => client.destroy());
+      // Once the origin is gone, keep reading so the client's hang-up is seen: a
+      // socket the caller leaves open then stays in `sockets`.
+      upstream.on('close', () => client.resume());
       client.on('close', () => upstream.destroy());
     };
     client.on('data', onData);
@@ -88,6 +100,7 @@ async function fakeProxy({ answer = 200, upstreamPort } = {}) {
   return {
     port,
     seen,
+    liveSockets: () => sockets.size,
     stop: async () => {
       for (const socket of sockets) socket.destroy();
       await close(server);
@@ -103,9 +116,9 @@ const tlsTest = (name, fn) => test(name, async (t) => {
   await fn(t);
 });
 
-const post = (port, env) =>
+const post = (port, env, host = 'localhost') =>
   httpsRequest({
-    url: `https://localhost:${port}/search?x=1`,
+    url: `https://${host}:${port}/search?x=1`,
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{"query":"q"}',
@@ -137,14 +150,18 @@ test('proxyFrom: credentials become a Basic header; other schemes and junk throw
 tlsTest('with HTTPS_PROXY set the request goes through a CONNECT tunnel', async () => {
   const origin = await fakeOrigin();
   const proxy = await fakeProxy({ upstreamPort: origin.port });
+  // The URL names a port nothing listens on. Only the proxy knows the origin, so
+  // an answer proves the request went through the tunnel and not around it.
+  const unreachable = await deadPort();
   try {
-    const answer = await post(origin.port, { HTTPS_PROXY: `http://127.0.0.1:${proxy.port}` });
+    const answer = await post(unreachable, { HTTPS_PROXY: `http://127.0.0.1:${proxy.port}` });
     assert.equal(answer.status, 200);
     assert.equal(answer.text, '{"ok":true}');
     assert.equal(proxy.seen.connects.length, 1);
     const [requestLine, ...headers] = proxy.seen.connects[0].split('\r\n');
-    assert.equal(requestLine, `CONNECT localhost:${origin.port} HTTP/1.1`);
-    assert.deepEqual(headers, [`Host: localhost:${origin.port}`]);
+    assert.equal(requestLine, `CONNECT localhost:${unreachable} HTTP/1.1`);
+    assert.deepEqual(headers, [`Host: localhost:${unreachable}`]);
+    assert.equal(origin.seen.connections, 1);
     assert.equal(origin.seen.requests.length, 1);
     assert.equal(origin.seen.requests[0].method, 'POST');
     assert.equal(origin.seen.requests[0].path, '/search?x=1');
@@ -155,11 +172,25 @@ tlsTest('with HTTPS_PROXY set the request goes through a CONNECT tunnel', async 
   }
 });
 
+tlsTest('the tunnel leaves no socket behind that could crash or hold the process', async () => {
+  const origin = await fakeOrigin();
+  const proxy = await fakeProxy({ upstreamPort: origin.port });
+  const unreachable = await deadPort();
+  try {
+    await post(unreachable, { HTTPS_PROXY: `http://127.0.0.1:${proxy.port}` });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(proxy.liveSockets(), 0);
+  } finally {
+    await proxy.stop();
+    await origin.stop();
+  }
+});
+
 tlsTest('the tunnel sends Proxy-Authorization when the proxy address has credentials', async () => {
   const origin = await fakeOrigin();
   const proxy = await fakeProxy({ upstreamPort: origin.port });
   try {
-    await post(origin.port, { https_proxy: `http://u:p@127.0.0.1:${proxy.port}` });
+    await post(await deadPort(), { https_proxy: `http://u:p@127.0.0.1:${proxy.port}` });
     assert.match(proxy.seen.connects[0], /\r\nProxy-Authorization: Basic dTpw$/);
   } finally {
     await proxy.stop();
@@ -242,9 +273,121 @@ test('a proxy that never answers times out', async () => {
   try {
     await assert.rejects(
       httpsRequest({ url: 'https://api.example.test/', env: { HTTPS_PROXY: `http://127.0.0.1:${port}` }, timeoutMs: 200 }),
-      /did not answer in time/,
+      /timed out/,
     );
   } finally {
     await close(silent);
+  }
+});
+
+test('a proxy that hangs up before it answers fails the call at once', async () => {
+  for (const reply of [undefined, 'HTTP/1.1 403 Forb']) {
+    const proxy = net.createServer((socket) => {
+      socket.on('error', () => {});
+      socket.once('data', () => (reply ? socket.end(reply) : socket.end()));
+    });
+    const port = await listen(proxy);
+    const started = Date.now();
+    try {
+      await assert.rejects(
+        httpsRequest({ url: 'https://api.example.test/', env: { HTTPS_PROXY: `http://127.0.0.1:${port}` }, timeoutMs: 5000 }),
+        /proxy closed the connection/,
+      );
+      assert.ok(Date.now() - started < 2000);
+    } finally {
+      await close(proxy);
+    }
+  }
+});
+
+tlsTest('one deadline covers the whole call: an origin that trickles its answer is cut', async () => {
+  const origin = https.createServer(cert, (request, response) => {
+    request.resume();
+    response.writeHead(200);
+    const timer = setInterval(() => response.write('x'), 50);
+    response.on('close', () => clearInterval(timer));
+  });
+  const port = await listen(origin);
+  const started = Date.now();
+  try {
+    await assert.rejects(
+      httpsRequest({ url: `https://localhost:${port}/`, ca: cert.cert, env: {}, timeoutMs: 400 }),
+      /timed out/,
+    );
+    assert.ok(Date.now() - started < 2000);
+  } finally {
+    origin.closeAllConnections();
+    await close(origin);
+  }
+});
+
+tlsTest('the deadline also cuts a trickle that arrives through the tunnel', async () => {
+  const origin = https.createServer(cert, (request, response) => {
+    request.resume();
+    response.writeHead(200);
+    const timer = setInterval(() => response.write('x'), 50);
+    response.on('close', () => clearInterval(timer));
+  });
+  const originPort = await listen(origin);
+  const proxy = await fakeProxy({ upstreamPort: originPort });
+  try {
+    await assert.rejects(
+      httpsRequest({
+        url: `https://localhost:${await deadPort()}/`,
+        ca: cert.cert,
+        env: { HTTPS_PROXY: `http://127.0.0.1:${proxy.port}` },
+        timeoutMs: 400,
+      }),
+      /timed out/,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(proxy.liveSockets(), 0);
+  } finally {
+    await proxy.stop();
+    origin.closeAllConnections();
+    await close(origin);
+  }
+});
+
+test('a plain http address is refused while a proxy is set, and nothing connects', async () => {
+  let connections = 0;
+  const plain = net.createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  const port = await listen(plain);
+  try {
+    await assert.rejects(
+      httpsRequest({ url: `http://127.0.0.1:${port}/`, env: { HTTPS_PROXY: 'http://127.0.0.1:9' } }),
+      /plain http address is refused/,
+    );
+    assert.equal(connections, 0);
+  } finally {
+    await close(plain);
+  }
+});
+
+test('a plain http address connects directly when no proxy is set', async () => {
+  const server = http.createServer((request, response) => response.end('plain'));
+  const port = await listen(server);
+  try {
+    const answer = await httpsRequest({ url: `http://127.0.0.1:${port}/`, env: {} });
+    assert.deepEqual(answer, { status: 200, text: 'plain' });
+  } finally {
+    server.closeAllConnections();
+    await close(server);
+  }
+});
+
+test('an IPv6 literal is bracketed in the CONNECT line', async () => {
+  const proxy = await fakeProxy({ answer: 403 });
+  try {
+    await assert.rejects(
+      httpsRequest({ url: 'https://[::1]:8443/', env: { HTTPS_PROXY: `http://127.0.0.1:${proxy.port}` }, timeoutMs: 3000 }),
+      /status 403/,
+    );
+    assert.equal(proxy.seen.connects[0], 'CONNECT [::1]:8443 HTTP/1.1\r\nHost: [::1]:8443');
+  } finally {
+    await proxy.stop();
   }
 });

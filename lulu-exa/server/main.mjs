@@ -9,7 +9,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clip, httpsRequest, scrub, serve, SNIPPET_LENGTH } from './lib.mjs';
+import { clip, cut, httpsRequest, scrub, serve, SNIPPET_LENGTH } from './lib.mjs';
 
 export const ENDPOINT = 'https://api.exa.ai/search';
 
@@ -66,7 +66,7 @@ function snippetOf(result) {
   const highlights = Array.isArray(result.highlights)
     ? result.highlights.filter((part) => typeof part === 'string').join(' ... ')
     : '';
-  const raw = highlights || (typeof result.summary === 'string' ? result.summary : '') || (typeof result.text === 'string' ? result.text.slice(0, 2000) : '');
+  const raw = highlights || (typeof result.summary === 'string' ? result.summary : '') || (typeof result.text === 'string' ? cut(result.text, 2000) : '');
   return clip(oneLine(raw), SNIPPET_LENGTH);
 }
 

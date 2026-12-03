@@ -42,7 +42,9 @@ lulu copies a plugin folder as it is and runs no install or build step, so there
 is no `package.json`, no `node_modules` and no build. Write plain `.mjs` that
 uses only Node's built-ins, and run it with `"command": "node"` and
 `"args": ["${PLUGIN_ROOT}/server/main.mjs"]` in `mcp.json`. Name the server like
-the plugin (`lulu-exa`), so lulu can call its tool `mcp__lulu-exa__search`.
+the plugin (`lulu-exa`). A lulu with short server names then calls its tool
+`mcp__lulu-exa__search`; an older lulu uses a longer name, and the plugin still
+works. The `LULU_REV` pin may be older than that lulu.
 
 - `main.mjs` holds only the vendor's part: the request, the answer, the key. The
   rest (the MCP conversation, the short text, the proxy tunnel) is

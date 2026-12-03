@@ -18,6 +18,10 @@ lulu keeps it in its credential store and hands it to the server as
 `EXA_API_KEY`. It is never written in `mcp.json`. Until it is set, lulu refuses a
 search and says where to set it.
 
+The server is named like the plugin. A lulu with short server names shows its
+tool as `mcp__lulu-exa__search`; an older lulu uses a longer name, and the plugin
+still works.
+
 Coming from 0.1.0? The server is now called `lulu-exa`, so the key lives under a
 new name. Set the key again with the command above.
 
