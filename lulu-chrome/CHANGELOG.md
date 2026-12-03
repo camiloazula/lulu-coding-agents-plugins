@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- The MCP server is named `lulu-chrome`, the plugin's name, so a lulu with short server names calls its tools `mcp__lulu-chrome__<tool>`. The egress proxy and `outside_sandbox` in `hooks.json` name the same server.
+
 ## 0.3.0
 
 - The `chrome` server runs outside lulu's OS sandbox (`outside_sandbox`):

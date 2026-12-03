@@ -19,9 +19,11 @@ start downloads that package from npm.
 
 ## Model Experience
 
-- The model gets the server's tools, named `mcp__lulu-chrome_chrome__<tool>`:
+- The model gets the server's tools, named `mcp__lulu-chrome__<tool>`:
   `navigate_page`, `take_snapshot`, `click`, `fill`, `take_screenshot`,
   `list_console_messages`, `list_network_requests` and the rest.
+- Those names need a lulu with short server names. An older lulu calls them
+  `mcp__lulu-chrome_lulu-chrome__<tool>`, and the plugin still works.
 - The `browsing` skill tells it when to browse and when not to, to read a page
   (a snapshot or its text) before it acts, to prefer text to a screenshot, never
   to type a credential or a payment detail, and to stop at a login page and say
@@ -40,7 +42,7 @@ start downloads that package from npm.
 ## What is guarded
 
 `dev.lulu/hooks.json` asks lulu to run Chrome through lulu's own egress proxy:
-`"egress_proxy": { "server": "chrome", "arg": "--proxy-server={proxy}" }`. lulu
+`"egress_proxy": { "server": "lulu-chrome", "arg": "--proxy-server={proxy}" }`. lulu
 starts a proxy on `127.0.0.1`, and Chrome's `--proxy-server` points at it. Every
 host Chrome reaches, whether by `navigate_page`, a redirect, a clicked link, a
 frame or a meta refresh, is judged by lulu first. A refused host never
