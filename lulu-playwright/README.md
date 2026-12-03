@@ -25,12 +25,14 @@ for Playwright's accessibility-tree snapshots, several tabs and, by editing
 
 ## Model Experience
 
-- The model gets the server's tools, named `mcp__lulu-playwright_playwright__<tool>`:
+- The model gets the server's tools, named `mcp__lulu-playwright__<tool>`:
   `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`,
   `browser_fill_form`, `browser_tabs`, `browser_take_screenshot`,
   `browser_console_messages`, `browser_network_requests` and the rest of the
   server's default set (opt-in groups such as storage, network mocking and
   tracing stay off).
+- Those names need a lulu with short server names. An older lulu calls them
+  `mcp__lulu-playwright_lulu-playwright__<tool>`, and the plugin still works.
 - The `browsing` skill tells it when to browse and when not to, to read the
   page's snapshot before it acts and to click by the snapshot's refs, to use
   tabs to keep a page open, to prefer a snapshot to a screenshot, never to type
@@ -51,7 +53,7 @@ for Playwright's accessibility-tree snapshots, several tabs and, by editing
 ## What is guarded
 
 `dev.lulu/hooks.json` asks lulu to run the browser through lulu's own egress
-proxy: `"egress_proxy": { "server": "playwright", "arg":
+proxy: `"egress_proxy": { "server": "lulu-playwright", "arg":
 "--proxy-server=http://{proxy}" }`. lulu starts a proxy on `127.0.0.1` and the
 server's `--proxy-server` points at it. The `http://` says what Playwright
 would assume anyway: an HTTP proxy, which HTTPS pages pass through as

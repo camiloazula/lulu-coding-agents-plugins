@@ -27,6 +27,7 @@
     "lulu-playwright": {
       "description": "Browse the web in a Playwright browser, wrapping the Playwright MCP server (Microsoft's @playwright/mcp).",
       "versions": [
+        "0.3.0",
         "0.2.0",
         "0.1.0"
       ]
