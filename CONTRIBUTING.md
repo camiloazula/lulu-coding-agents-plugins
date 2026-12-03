@@ -34,6 +34,30 @@ for it in `.moon/workspace.yml`, give it a `moon.yml` with `build`, `test` and
 copy `lulu-chrome/moon.yml`), and add its maintainers to `CODEOWNERS`. A new
 plugin folder is approved by the owner of the root.
 
+## A plugin with its own server
+
+A web search plugin brings its own small MCP server instead of wrapping a
+vendor's. The server is **one file, `server/main.mjs`, with no dependency**.
+lulu copies a plugin folder as it is and runs no install or build step, so there
+is no `package.json`, no `node_modules` and no build. Write plain `.mjs` that
+uses only Node's built-ins, and run it with `"command": "node"` and
+`"args": ["${PLUGIN_ROOT}/server/main.mjs"]` in `mcp.json`. Name the server like
+the plugin (`lulu-exa`), so lulu can call its tool `mcp__lulu-exa__search`.
+
+- `main.mjs` holds only the vendor's part: the request, the answer, the key. The
+  rest (the MCP conversation, the short text, the proxy tunnel) is
+  `shared/search-server/lib.mjs`.
+- A plugin cannot import from another folder, so each one carries a copy of the
+  shared file at `server/lib.mjs`. Edit only the shared file, then run
+  `moon run registry:sync`. `moon run registry:check` fails when a copy differs.
+- The tool is always `search` with `query` and `max_results`. The answer is
+  short text, not the vendor's raw JSON.
+- Tests use the built-in runner (`node --test`) and never touch the network:
+  fixtures for the vendor's answers, a fake search for the stdio loop, a fake
+  proxy for the tunnel. Check the vendor's current API reference before you write
+  the request. `moon run <plugin>:test` runs them, and `moon run registry:test`
+  runs the shared library's.
+
 ## Versions and releases
 
 `plugin.json` `version` is the plugin's one version, SemVer. A hook crate or

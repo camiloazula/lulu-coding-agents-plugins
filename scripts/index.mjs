@@ -4,7 +4,8 @@
 // (lulu's `capability_plugins::registry`, which refuses a field it does not
 // know). `--check` rebuilds it in memory, compares it to the checked-in file
 // and also asserts what the folders must satisfy (every hook package carries
-// the plugin's version; an `egress_proxy` names a stdio server), then exits 1
+// the plugin's version; an `egress_proxy` names a stdio server; every search
+// server's `lib.mjs` equals the shared source), then exits 1
 // on any difference. CI runs `--check`; a person runs it without.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ import {
   readJson,
   releasedVersions,
 } from './plugins.mjs';
+import { syncProblems } from './search-server.mjs';
 
 const indexPath = join(root, 'index.json');
 
@@ -59,6 +61,7 @@ export function build() {
     if (language) entry.language = language;
     plugins[name] = entry;
   }
+  problems.push(...syncProblems());
   return { text: `${JSON.stringify({ version: 1, plugins }, null, 2)}\n`, problems };
 }
 
