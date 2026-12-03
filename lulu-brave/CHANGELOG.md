@@ -6,6 +6,8 @@
   (`server/main.mjs`) that calls Brave's web search API. It replaces
   `@brave/brave-search-mcp-server` 2.1.4. Nothing is downloaded when the server
   starts.
+- The server needs Node.js 20 or newer. On an older Node it stops at start with
+  one line on stderr.
 - The server is called `lulu-brave` (it was `brave`) and has one tool, `search`,
   with `query` and `max_results`. lulu's `web_search` is answered by it.
 - **Set your key again.** The key's account is now

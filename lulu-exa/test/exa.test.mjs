@@ -240,7 +240,7 @@ test('contract: a client reply with no method is ignored, not answered with an e
   assert.deepEqual(replies.map((reply) => reply.id), [1, 3]);
 });
 
-test('contract: with HTTPS_PROXY set a search succeeds through the tunnel and only through it', async () => {
+test('contract: with HTTPS_PROXY set a search succeeds through the tunnel and only through it', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lulu-exa-test-'));
   const made = spawnSync(
     'openssl',
@@ -253,7 +253,8 @@ test('contract: with HTTPS_PROXY set a search succeeds through the tunnel and on
   );
   if (made.status !== 0) {
     rmSync(dir, { recursive: true, force: true });
-    return; // no openssl: the 403 test above still covers the tunnel's refusal
+    t.skip('openssl is not available');
+    return;
   }
   const seenRequests = [];
   let originConnections = 0;

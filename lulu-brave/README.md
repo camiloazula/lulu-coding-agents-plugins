@@ -64,6 +64,8 @@ The `tools` entry makes the server's `search` the answer to lulu's `web_search`:
   video, local or summarizer endpoints.
 - **It sends Brave only your query and your key.** The request asks for plain
   snippets (no markup) and the number of results you chose.
+- **Queries are short.** Brave takes at most 600 characters and 75 words. A longer
+  query is refused before it is sent, with a message that says so.
 - **The key is required.** Without it lulu refuses the search and says where to
   set it.
 - **Other clients run it unproxied.** Codex, Cursor and the others read

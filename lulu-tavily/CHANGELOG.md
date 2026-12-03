@@ -5,6 +5,8 @@
 - The plugin has its own server now: one dependency-free Node file
   (`server/main.mjs`) that calls Tavily's search API. It replaces `tavily-mcp`
   0.2.22. Nothing is downloaded when the server starts.
+- The server needs Node.js 20 or newer. On an older Node it stops at start with
+  one line on stderr.
 - The server is called `lulu-tavily` (it was `tavily`) and has one tool,
   `search`, with `query` and `max_results`. lulu's `web_search` is answered by it.
   It searches and does nothing else: the old server's `tavily_extract`,

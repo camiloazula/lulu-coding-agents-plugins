@@ -15,21 +15,42 @@ export const ENDPOINT = 'https://api.search.brave.com/res/v1/web/search';
 
 const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  hellip: '\u2026', mdash: '\u2014', ndash: '\u2013',
+  lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d',
+};
 
-/** Plain text from a snippet: tags dropped, the common entities decoded. */
+/**
+ * Plain text from a snippet. The request asks for no decoration, so only the
+ * tags Brave uses for it are dropped (text such as `a<b and c>d` is left alone),
+ * and the entities are decoded.
+ */
 export function plain(value) {
   return oneLine(
     String(value ?? '')
-      .replace(/<[^>]*>/g, '')
+      .replace(/<\/?(?:strong|b|em|i)>/gi, '')
       .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name) => {
         if (name[0] === '#') {
           const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
-          return Number.isInteger(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+          return Number.isInteger(code) && code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+            ? String.fromCodePoint(code)
+            : whole;
         }
         return ENTITIES[name.toLowerCase()] ?? whole;
       }),
   );
+}
+
+/** Brave takes a query of at most 600 characters and 75 words. */
+export const MAX_QUERY_CHARACTERS = 600;
+export const MAX_QUERY_WORDS = 75;
+
+export function queryProblem(query) {
+  if ([...query].length > MAX_QUERY_CHARACTERS || query.split(/\s+/).filter(Boolean).length > MAX_QUERY_WORDS) {
+    return `The query is too long for Brave: keep it under ${MAX_QUERY_CHARACTERS} characters and ${MAX_QUERY_WORDS} words.`;
+  }
+  return null;
 }
 
 /** The HTTP request for one search: `{ url, method, headers }`. */
@@ -86,8 +107,13 @@ function detailOf(data, apiKey) {
 
 function failure(status, data, apiKey) {
   const tail = detailOf(data, apiKey);
-  if (status === 401 || status === 403 || status === 422) {
+  const code = typeof data?.error?.code === 'string' ? data.error.code : '';
+  // Only a bad key is the key's fault; the code says which it is, not the status.
+  if (status === 401 || code === 'SUBSCRIPTION_TOKEN_INVALID') {
     return `Brave refused the API key (status ${status}). Set a valid BRAVE_API_KEY in lulu's settings.${tail}`;
+  }
+  if (code === 'OPTION_NOT_IN_PLAN' || code === 'RESOURCE_NOT_ALLOWED') {
+    return `Brave says this key's plan does not allow that (status ${status}).${tail}`;
   }
   if (status === 404) return `Brave found no plan for this key (status 404). Check the key's subscription.${tail}`;
   if (status === 429) return `Brave limited this key (status 429): the rate limit or the plan's quota. Try again later.${tail}`;
@@ -103,6 +129,8 @@ export function makeSearch({ env = process.env, request = httpsRequest, version 
   return async ({ query, maxResults }) => {
     const apiKey = env.BRAVE_API_KEY;
     if (!apiKey) throw new Error('No Brave API key. Set BRAVE_API_KEY in lulu (Settings, Integrations).');
+    const problem = queryProblem(query);
+    if (problem) throw new Error(problem);
     const call = buildRequest({ query, maxResults, apiKey, version });
     let answer;
     try {

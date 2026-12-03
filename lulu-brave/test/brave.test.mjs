@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
 import { handleMessage, SUPPORTED_PROTOCOLS } from '../server/lib.mjs';
-import { buildRequest, ENDPOINT, makeSearch, parseResponse, plain } from '../server/main.mjs';
+import { buildRequest, ENDPOINT, makeSearch, parseResponse, plain, queryProblem } from '../server/main.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => readFileSync(join(here, 'fixtures', name), 'utf8');
@@ -43,10 +43,18 @@ test('buildRequest maps max_results to count and encodes the query', () => {
 
 // --- the answer ---
 
-test('plain strips tags and decodes the common entities', () => {
+test('plain drops only the decoration tags and decodes the common entities', () => {
   assert.equal(plain('a <strong>b</strong> &amp; c &lt;d&gt; &#x27;e&#39; &quot;f&quot;'), "a b & c <d> 'e' \"f\"");
-  assert.equal(plain('&unknown; &#0; &#xZZ;'), '&unknown; &#0; &#xZZ;');
+  assert.equal(plain('<b>x</b> <em>y</em> <I>z</I>'), 'x y z');
+  assert.equal(plain('&hellip; &mdash; &ndash; &lsquo;a&rsquo; &ldquo;b&rdquo; a&nbsp;b'), '\u2026 \u2014 \u2013 \u2018a\u2019 \u201cb\u201d a b');
+  assert.equal(plain('&#8212; &#x2014; &#128512;'), '\u2014 \u2014 \u{1F600}');
+  assert.equal(plain('&unknown; &#0; &#xZZ; &#xD83D;'), '&unknown; &#0; &#xZZ; &#xD83D;');
   assert.equal(plain(undefined), '');
+});
+
+test('plain leaves ordinary text with angle brackets alone', () => {
+  assert.equal(plain('if a<b and c>d then Vec<String> and 1 < 2 > 0'), 'if a<b and c>d then Vec<String> and 1 < 2 > 0');
+  assert.equal(plain('use <code>x</code> and <a href="u">link</a>'), 'use <code>x</code> and <a href="u">link</a>');
 });
 
 test('parseResponse reads titles, URLs and snippets from web.results, and drops a result with no URL', () => {
@@ -69,6 +77,33 @@ test('parseResponse keeps at most max_results', () => {
 
 test('parseResponse of an answer with no web section is an empty list', () => {
   assert.deepEqual(parseResponse(200, fixture('response-empty.json'), 10, KEY), []);
+});
+
+test('only a bad key is called a bad key: the error code decides, not the status', () => {
+  const body = (code, detail = 'x') => JSON.stringify({ type: 'ErrorResponse', error: { id: 'e', status: 0, code, detail, meta: {} }, time: 0 });
+  assert.throws(() => parseResponse(422, body('VALIDATION', 'q is too long'), 10, KEY), (error) => /refused the search \(status 422\)\. VALIDATION: q is too long/.test(error.message) && !/API key/.test(error.message));
+  assert.throws(() => parseResponse(422, '{}', 10, KEY), (error) => /refused the search \(status 422\)/.test(error.message) && !/API key/.test(error.message));
+  for (const code of ['OPTION_NOT_IN_PLAN', 'RESOURCE_NOT_ALLOWED']) {
+    assert.throws(() => parseResponse(403, body(code), 10, KEY), (error) => /plan does not allow that \(status 403\)/.test(error.message) && error.message.includes(code) && !/API key/.test(error.message));
+  }
+  assert.throws(() => parseResponse(403, '{}', 10, KEY), (error) => /refused the search \(status 403\)/.test(error.message) && !/API key/.test(error.message));
+  assert.throws(() => parseResponse(401, '{}', 10, KEY), /refused the API key \(status 401\)/);
+  assert.throws(() => parseResponse(422, body('SUBSCRIPTION_TOKEN_INVALID'), 10, KEY), /refused the API key \(status 422\)/);
+});
+
+test('a query over 600 characters or 75 words is refused before any network call', async () => {
+  let called = 0;
+  const search = makeSearch({ env: { BRAVE_API_KEY: KEY }, request: async () => { called += 1; return { status: 200, text: fixture('response.json') }; } });
+  for (const query of ['a'.repeat(601), Array.from({ length: 76 }, (_, i) => `w${i}`).join(' '), '\u{1F600}'.repeat(601)]) {
+    await assert.rejects(search({ query, maxResults: 5 }), /The query is too long for Brave: keep it under 600 characters and 75 words\./);
+  }
+  assert.equal(called, 0);
+  // At the limits it goes through.
+  await search({ query: 'a'.repeat(600), maxResults: 5 });
+  await search({ query: Array.from({ length: 75 }, (_, i) => `w${i}`).join(' '), maxResults: 5 });
+  await search({ query: '\u{1F600}'.repeat(600), maxResults: 5 });
+  assert.equal(called, 3);
+  assert.equal(queryProblem('short'), null);
 });
 
 test('parseResponse turns each failure into a short message the model can act on', () => {
@@ -250,7 +285,7 @@ test('contract: a client reply with no method is ignored, not answered with an e
   assert.deepEqual(replies.map((reply) => reply.id), [1, 3]);
 });
 
-test('contract: with HTTPS_PROXY set a search succeeds through the tunnel and only through it', async () => {
+test('contract: with HTTPS_PROXY set a search succeeds through the tunnel and only through it', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lulu-brave-test-'));
   const made = spawnSync(
     'openssl',
@@ -263,7 +298,8 @@ test('contract: with HTTPS_PROXY set a search succeeds through the tunnel and on
   );
   if (made.status !== 0) {
     rmSync(dir, { recursive: true, force: true });
-    return; // no openssl: the 403 test above still covers the tunnel's refusal
+    t.skip('openssl is not available');
+    return;
   }
   const seenRequests = [];
   let originConnections = 0;

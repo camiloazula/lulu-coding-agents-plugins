@@ -5,6 +5,8 @@
 - The plugin has its own server now: one dependency-free Node file
   (`server/main.mjs`) that calls Exa's search API. It replaces
   `exa-mcp-server` 3.4.3. Nothing is downloaded when the server starts.
+- The server needs Node.js 20 or newer. On an older Node it stops at start with
+  one line on stderr.
 - The server is called `lulu-exa` (it was `exa`) and has one tool, `search`,
   with `query` and `max_results`. lulu's `web_search` is answered by it.
 - Answers are short: a numbered list with a title, a URL and a snippet of about
