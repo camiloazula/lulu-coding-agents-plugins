@@ -137,6 +137,18 @@ test('proxyFrom: unset is no proxy; HTTPS_PROXY and https_proxy both count', () 
   assert.equal(proxyFrom({ HTTPS_PROXY: '127.0.0.1:8080' }).port, 8080);
 });
 
+test('proxyFrom: a malformed percent-escape in the credentials is a plain message', () => {
+  assert.throws(() => proxyFrom({ HTTPS_PROXY: 'http://us%er:p%ZZ@127.0.0.1:3128' }), /^Error: The proxy address has a bad escape\.$/);
+  assert.throws(() => proxyFrom({ HTTPS_PROXY: 'http://u:%E0%A4%A@127.0.0.1:3128' }), /bad escape/);
+});
+
+test('a bad escape in the proxy address fails the call and nothing connects', async () => {
+  await assert.rejects(
+    httpsRequest({ url: 'https://api.example.test/', env: { HTTPS_PROXY: 'http://u:%ZZ@127.0.0.1:3128' } }),
+    /The proxy address has a bad escape\./,
+  );
+});
+
 test('proxyFrom: credentials become a Basic header; other schemes and junk throw', () => {
   const proxy = proxyFrom({ HTTPS_PROXY: 'http://user:p%40ss@127.0.0.1:3128' });
   assert.equal(proxy.auth, `Basic ${Buffer.from('user:p@ss').toString('base64')}`);
@@ -389,5 +401,42 @@ test('an IPv6 literal is bracketed in the CONNECT line', async () => {
     assert.equal(proxy.seen.connects[0], 'CONNECT [::1]:8443 HTTP/1.1\r\nHost: [::1]:8443');
   } finally {
     await proxy.stop();
+  }
+});
+
+tlsTest('a proxy that resets the tunnel mid-answer fails the call cleanly, with no stray socket error', async () => {
+  const origin = await fakeOrigin();
+  const unhandled = [];
+  const onError = (error) => unhandled.push(error);
+  process.on('uncaughtException', onError);
+  const reset = net.createServer((client) => {
+    client.on('error', () => {});
+    client.once('data', () => {
+      const upstream = net.connect(origin.port, '127.0.0.1', () => {
+        client.write('HTTP/1.1 200 Connection established\r\n\r\n');
+        client.pipe(upstream);
+        upstream.pipe(client);
+        // Once the handshake has run and the request is in, cut the tunnel.
+        let seen = 0;
+        client.on('data', () => {
+          seen += 1;
+          if (seen === 2) client.resetAndDestroy();
+        });
+      });
+      upstream.on('error', () => {});
+    });
+  });
+  const resetPort = await listen(reset);
+  try {
+    await assert.rejects(
+      post(await deadPort(), { HTTPS_PROXY: `http://127.0.0.1:${resetPort}` }),
+      /request failed|connection broke|closed|timed out/,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off('uncaughtException', onError);
+    await close(reset);
+    await origin.stop();
   }
 });

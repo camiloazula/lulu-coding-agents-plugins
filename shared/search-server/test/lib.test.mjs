@@ -2,7 +2,9 @@
 // MCP conversation over stdio. No network.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { PassThrough } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
   clip,
@@ -371,4 +373,16 @@ test('serve writes no lone surrogate escape, so a strict JSON reader accepts eve
 test('a JSON-RPC reply from the client (no method) is ignored', async () => {
   assert.equal(await handleMessage({ jsonrpc: '2.0', id: 1, result: {} }, server()), null);
   assert.equal(await handleMessage({ jsonrpc: '2.0', id: 1, error: { code: -1, message: 'x' } }, server()), null);
+});
+
+test('on a Node without toWellFormed the library says so in one line and exits', () => {
+  const lib = fileURLToPath(new URL('../lib.mjs', import.meta.url));
+  const run = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', `delete String.prototype.toWellFormed; await import(${JSON.stringify(lib)});`],
+    { encoding: 'utf8' },
+  );
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^This search server needs Node\.js 20 or newer \(this is v\d+\.\d+\.\d+\)\.\n$/);
+  assert.equal(run.stdout, '');
 });

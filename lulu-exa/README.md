@@ -8,7 +8,8 @@ that calls Exa's search API directly. It does not wrap `exa-mcp-server`.
 lulu plugin add lulu-exa
 ```
 
-You need Node.js, which is yours to install: lulu ships none. The server is one
+You need Node.js 20 or newer, which is yours to install: lulu ships none. On an
+older Node the server stops at start with a one-line message. The server is one
 file, `server/main.mjs`. It has no dependency, so nothing is downloaded when it
 starts.
 

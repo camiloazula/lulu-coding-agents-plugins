@@ -19,6 +19,13 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 
+// `toWellFormed` arrived in Node 20. Say so at start rather than crash on the
+// first answer.
+if (typeof String.prototype.toWellFormed !== 'function') {
+  process.stderr.write(`This search server needs Node.js 20 or newer (this is ${process.version}).\n`);
+  process.exit(1);
+}
+
 export const DEFAULT_RESULTS = 10;
 export const MAX_RESULTS = 20;
 export const MAX_QUERY_LENGTH = 1000;
@@ -159,10 +166,15 @@ export function proxyFrom(env = process.env) {
     throw new Error('HTTPS_PROXY must be an http:// address');
   }
   const port = Number(url.port || 80);
-  const auth =
-    url.username || url.password
-      ? `Basic ${Buffer.from(`${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`).toString('base64')}`
-      : null;
+  let auth = null;
+  if (url.username || url.password) {
+    try {
+      const login = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
+      auth = `Basic ${Buffer.from(login).toString('base64')}`;
+    } catch {
+      throw new Error('The proxy address has a bad escape.');
+    }
+  }
   return { host: url.hostname.replace(/^\[|\]$/g, ''), port, auth };
 }
 
@@ -171,10 +183,10 @@ const authority = (host, port) => `${host.includes(':') ? `[${host}]` : host}:${
 
 /**
  * An HTTP CONNECT to `proxy` for `host:port`; resolves with the open socket.
- * `track(socket)` is called with the socket as soon as it exists, so a caller
- * with a deadline can destroy it.
+ * `track(socket)` is called with the socket as soon as it exists, so the caller's
+ * deadline can destroy it. It has no timer of its own: that deadline covers it.
  */
-export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS, track = () => {}) {
+function connectThrough(proxy, host, port, track) {
   return new Promise((resolve, reject) => {
     const socket = net.connect({ host: proxy.host, port: proxy.port });
     track(socket);
@@ -183,11 +195,12 @@ export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS
       socket.destroy();
       reject(new Error(message));
     };
-    socket.setTimeout(timeoutMs, () => fail('The proxy did not answer in time.'));
-    socket.once('error', () => fail('Could not reach the proxy.'));
+    const onError = () => fail('Could not reach the proxy.');
     // The proxy hung up before it answered.
-    socket.once('close', () => fail('The proxy closed the connection.'));
-    socket.once('end', () => fail('The proxy closed the connection.'));
+    const onHangUp = () => fail('The proxy closed the connection.');
+    socket.once('error', onError);
+    socket.once('close', onHangUp);
+    socket.once('end', onHangUp);
     socket.once('connect', () => {
       const lines = [`CONNECT ${authority(host, port)} HTTP/1.1`, `Host: ${authority(host, port)}`];
       if (proxy.auth) lines.push(`Proxy-Authorization: ${proxy.auth}`);
@@ -213,10 +226,10 @@ export function connectThrough(proxy, host, port, timeoutMs = DEFAULT_TIMEOUT_MS
         fail('The proxy sent data before the handshake.');
         return;
       }
-      socket.setTimeout(0);
-      socket.removeAllListeners('error');
-      socket.removeAllListeners('close');
-      socket.removeAllListeners('end');
+      // Take off only our own listeners: the caller's stay.
+      socket.off('error', onError);
+      socket.off('close', onHangUp);
+      socket.off('end', onHangUp);
       resolve(socket);
     };
     socket.on('data', onData);
@@ -280,7 +293,7 @@ export async function httpsRequest({ url, method = 'GET', headers = {}, body, en
         ca,
       };
       if (proxy) {
-        const raw = track(await connectThrough(proxy, host, port, timeoutMs, track));
+        const raw = track(await connectThrough(proxy, host, port, track));
         const secureSocket = track(
           tls.connect({ socket: raw, host, servername: net.isIP(host) ? undefined : host, ca }),
         );

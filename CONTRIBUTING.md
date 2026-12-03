@@ -40,7 +40,8 @@ A web search plugin brings its own small MCP server instead of wrapping a
 vendor's. The server is **one file, `server/main.mjs`, with no dependency**.
 lulu copies a plugin folder as it is and runs no install or build step, so there
 is no `package.json`, no `node_modules` and no build. Write plain `.mjs` that
-uses only Node's built-ins, and run it with `"command": "node"` and
+uses only Node's built-ins (Node 20 is the minimum: the shared library says so on
+stderr and exits on an older one), and run it with `"command": "node"` and
 `"args": ["${PLUGIN_ROOT}/server/main.mjs"]` in `mcp.json`. Name the server like
 the plugin (`lulu-exa`). A lulu with short server names then calls its tool
 `mcp__lulu-exa__search`; an older lulu uses a longer name, and the plugin still
