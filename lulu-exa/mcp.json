@@ -1,16 +1,12 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "exa": {
+    "lulu-exa": {
       "type": "stdio",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
-        "exa-mcp-server@3.4.3"
-      ],
-      "env": {
-        "ENABLED_TOOLS": "web_search_exa"
-      }
+        "${PLUGIN_ROOT}/server/main.mjs"
+      ]
     }
   }
 }

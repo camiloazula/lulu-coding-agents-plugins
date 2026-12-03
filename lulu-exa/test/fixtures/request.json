@@ -1,0 +1,6 @@
+{
+  "query": "node test runner",
+  "numResults": 5,
+  "type": "auto",
+  "contents": { "highlights": { "maxCharacters": 400 } }
+}

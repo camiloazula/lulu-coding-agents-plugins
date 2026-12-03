@@ -1,0 +1,36 @@
+{
+  "requestId": "req_8f2c1d",
+  "searchTime": 812.4,
+  "costDollars": { "total": 0.007 },
+  "results": [
+    {
+      "id": "https://nodejs.org/api/test.html",
+      "title": "Test runner | Node.js v26 Documentation",
+      "url": "https://nodejs.org/api/test.html",
+      "publishedDate": "2026-10-01T00:00:00.000Z",
+      "author": null,
+      "highlights": [
+        "The node:test module facilitates the creation of JavaScript tests.",
+        "Subtests can be created with the t.test() method."
+      ]
+    },
+    {
+      "id": "https://example.com/node-test-guide",
+      "title": "A guide to\n   node --test",
+      "url": "https://example.com/node-test-guide",
+      "author": "A. Writer",
+      "highlights": [],
+      "summary": "A short guide to the built-in test runner."
+    },
+    {
+      "id": "https://example.com/text-only",
+      "title": "Only text",
+      "url": "https://example.com/text-only",
+      "text": "The whole page text, which is long. It goes on and on and on, and only its start should ever become the snippet that the model reads, because the model needs a short answer and not a page."
+    },
+    {
+      "id": "no-url",
+      "title": "A result with no URL"
+    }
+  ]
+}

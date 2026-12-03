@@ -16,8 +16,9 @@
       ]
     },
     "lulu-exa": {
-      "description": "Search the web with Exa, wrapping exa-mcp-server (Exa's MCP server).",
+      "description": "Search the web with Exa, through a small server that calls Exa's search API.",
       "versions": [
+        "0.2.0",
         "0.1.0"
       ]
     },
