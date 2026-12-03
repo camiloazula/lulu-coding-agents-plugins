@@ -1,12 +1,11 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "tavily": {
+    "lulu-tavily": {
       "type": "stdio",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
-        "tavily-mcp@0.2.22"
+        "${PLUGIN_ROOT}/server/main.mjs"
       ]
     }
   }

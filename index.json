@@ -30,8 +30,9 @@
       ]
     },
     "lulu-tavily": {
-      "description": "Search the web with Tavily, wrapping tavily-mcp (Tavily's MCP server).",
+      "description": "Search the web with Tavily, through a small server that calls Tavily's search API.",
       "versions": [
+        "0.2.0",
         "0.1.0"
       ]
     }

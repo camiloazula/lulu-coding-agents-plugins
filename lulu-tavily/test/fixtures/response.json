@@ -1,0 +1,34 @@
+{
+  "query": "node test runner",
+  "follow_up_questions": null,
+  "answer": null,
+  "images": [],
+  "results": [
+    {
+      "title": "Test runner | Node.js v26 Documentation",
+      "url": "https://nodejs.org/api/test.html",
+      "content": "The node:test module facilitates the creation of JavaScript tests. Subtests can be created with the t.test() method.",
+      "score": 0.91,
+      "raw_content": null
+    },
+    {
+      "title": "A guide to\n   node --test",
+      "url": "https://example.com/node-test-guide",
+      "content": "A short guide to the built-in test runner.",
+      "score": 0.7
+    },
+    {
+      "title": "Only content",
+      "url": "https://example.com/long",
+      "content": "The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. The page content, which is long. ",
+      "score": 0.4
+    },
+    {
+      "title": "A result with no URL",
+      "content": "nothing",
+      "score": 0.1
+    }
+  ],
+  "response_time": 1.23,
+  "request_id": "123e4567-e89b-12d3-a456-426614174111"
+}

@@ -31,7 +31,7 @@ that someone reviewed it.
 |---|---|
 | [`lulu-chrome`](lulu-chrome/) | Browse the web in your Chrome browser, wrapping chrome-devtools-mcp |
 | [`lulu-playwright`](lulu-playwright/) | Browse the web in a Playwright browser, wrapping the Playwright MCP server |
-| [`lulu-tavily`](lulu-tavily/) | Search the web with Tavily, wrapping tavily-mcp |
+| [`lulu-tavily`](lulu-tavily/) | Search the web with Tavily, through its own small server |
 | [`lulu-exa`](lulu-exa/) | Search the web with Exa, through its own small server |
 | [`lulu-brave`](lulu-brave/) | Search the web with Brave Search, wrapping the Brave MCP server |
 

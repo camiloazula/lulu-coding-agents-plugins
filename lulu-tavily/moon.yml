@@ -1,7 +1,19 @@
-# No code in this plugin: its one task asks lulu to accept it.
-language: 'unknown'
+# The plugin's one server is a single dependency-free Node file. `test` runs its
+# tests; `check` asks lulu to accept the plugin.
+language: 'javascript'
 
 tasks:
+  test:
+    command: 'node'
+    args:
+      - '--test'
+      - 'lulu-tavily/test/*.test.mjs'
+    inputs:
+      - '/lulu-tavily/**/*'
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true
+
   check:
     command: 'node'
     args:
