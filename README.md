@@ -33,7 +33,7 @@ that someone reviewed it.
 | [`lulu-playwright`](lulu-playwright/) | Browse the web in a Playwright browser, wrapping the Playwright MCP server |
 | [`lulu-tavily`](lulu-tavily/) | Search the web with Tavily, through its own small server |
 | [`lulu-exa`](lulu-exa/) | Search the web with Exa, through its own small server |
-| [`lulu-brave`](lulu-brave/) | Search the web with Brave Search, wrapping the Brave MCP server |
+| [`lulu-brave`](lulu-brave/) | Search the web with Brave Search, through its own small server |
 
 ## How the repository works
 

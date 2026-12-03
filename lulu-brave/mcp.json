@@ -1,14 +1,11 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "brave": {
+    "lulu-brave": {
       "type": "stdio",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
-        "@brave/brave-search-mcp-server@2.1.4",
-        "--enabled-tools",
-        "brave_web_search"
+        "${PLUGIN_ROOT}/server/main.mjs"
       ]
     }
   }

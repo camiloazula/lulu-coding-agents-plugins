@@ -1,0 +1,39 @@
+{
+  "type": "search",
+  "query": {
+    "original": "node test runner",
+    "more_results_available": true
+  },
+  "web": {
+    "type": "search",
+    "results": [
+      {
+        "title": "Test runner | Node.js v26 Documentation",
+        "url": "https://nodejs.org/api/test.html",
+        "description": "The node:test module facilitates the creation of JavaScript tests &amp; more. It&#x27;s built in.",
+        "age": "2 days ago",
+        "page_age": "2026-12-01T00:00:00",
+        "type": "search_result",
+        "family_friendly": true
+      },
+      {
+        "title": "A guide to\n   node --test",
+        "url": "https://example.com/node-test-guide",
+        "type": "search_result"
+      },
+      {
+        "title": "<strong>Long</strong> description",
+        "url": "https://example.com/long",
+        "description": "A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. A <strong>long</strong> description. ",
+        "extra_snippets": [
+          "one",
+          "two"
+        ]
+      },
+      {
+        "title": "A result with no URL",
+        "description": "nothing"
+      }
+    ]
+  }
+}

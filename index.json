@@ -2,8 +2,9 @@
   "version": 1,
   "plugins": {
     "lulu-brave": {
-      "description": "Search the web with Brave Search, wrapping @brave/brave-search-mcp-server (Brave's MCP server).",
+      "description": "Search the web with Brave Search, through a small server that calls Brave's web search API.",
       "versions": [
+        "0.2.0",
         "0.1.0"
       ]
     },

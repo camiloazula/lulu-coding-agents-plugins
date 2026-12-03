@@ -1,0 +1,11 @@
+{
+  "type": "ErrorResponse",
+  "error": {
+    "id": "e2",
+    "status": 429,
+    "code": "QUOTA_LIMITED",
+    "detail": "Request quota limit exceeded for plan.",
+    "meta": {}
+  },
+  "time": 1764700000
+}
