@@ -28,3 +28,11 @@ lulu's code, and a plugin here is written in the language that fits it.
     `README.md` with what it does, what it cannot do, and its licence notes.
 11. **`index.json` is generated.** Never edit it by hand: `moon run
     registry:index`.
+12. **A plugin's main MCP server is named like the plugin.** `lulu-exa` has a
+    server `lulu-exa`, so lulu names its tools `mcp__lulu-exa__<tool>` with no
+    middle part. A server name is ASCII letters, digits, `-` and `_`, starts and
+    ends with a letter or digit, holds no `__` and has at most 64 characters. A
+    plugin name with a `.` is exempt, because no server name can hold one.
+13. **A tool name does not repeat the vendor.** The tool a `web_search` alias
+    names is `search`, not `web_search_exa`: the plugin's name already says whose
+    it is. Every `server` in `dev.lulu/hooks.json` names a server of `mcp.json`.

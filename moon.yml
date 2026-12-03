@@ -24,8 +24,9 @@ tasks:
   # CI: index.json is current, every plugin folder is a project with a
   # moon.yml, every plugin.json version has a changelog heading, every hook
   # package carries the plugin's version, an egress_proxy names a stdio
-  # server of the plugin's mcp.json, and every search server's lib.mjs equals
-  # shared/search-server/lib.mjs.
+  # server of the plugin's mcp.json, every server name and alias tool follows
+  # GUIDELINES 12 and 13 (scripts/names.mjs), and every search server's lib.mjs
+  # equals shared/search-server/lib.mjs.
   check:
     command: 'node'
     args: ['scripts/index.mjs', '--check']
@@ -62,12 +63,16 @@ tasks:
       runFromWorkspaceRoot: true
       runInCI: false
 
-  # The shared library's tests (node --test, no network).
+  # The shared library's and the scripts' tests (node --test, no network).
   test:
     command: 'node'
-    args: ['--test', 'shared/search-server/test/*.test.mjs']
+    args:
+      - '--test'
+      - 'shared/search-server/test/*.test.mjs'
+      - 'scripts/test/*.test.mjs'
     inputs:
       - '/shared/search-server/**/*'
+      - '/scripts/**/*'
     toolchains: 'system'
     options:
       runFromWorkspaceRoot: true

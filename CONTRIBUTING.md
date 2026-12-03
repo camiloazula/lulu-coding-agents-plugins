@@ -21,7 +21,9 @@ already built to skip that.
 3. Run `moon run <plugin>:check`. It copies the plugin into a throwaway lulu
    home and runs `lulu plugin add`, which runs the check: both schemas,
    `plugin/describe` against `hooks.json`, a fixture for every declared hook.
-4. Run `moon run registry:index` and commit the new `index.json`.
+4. Run `moon run registry:index` and commit the new `index.json`. `moon run
+   registry:check` also holds the plugin to GUIDELINES 12 and 13: its main MCP
+   server is named like the plugin, and no tool name repeats the vendor.
 5. Run `moon ci`. It must be green.
 6. Open a pull request. It needs `moon ci` green, `lulu plugin check` passing
    for every plugin it touches, and one owner's review ([CODEOWNERS](CODEOWNERS)).
