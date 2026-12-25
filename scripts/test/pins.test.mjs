@@ -1,8 +1,11 @@
 // Tests for the release commits (scripts/pins.mjs): each rule fails on a pin
-// broken on purpose, and the real tree passes. git is a fake here, except in
-// the last test.
+// broken on purpose, and the real tree passes. git is a fake here, except for a
+// submodule and the checked-in file.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { root } from '../lulu.mjs';
@@ -42,6 +45,10 @@ function fakeGit(change = {}) {
   };
   return (command, ...args) => {
     const final = args.at(-1);
+    if (command === 'rev-parse' && final.endsWith(':lulu-acme')) {
+      const commit = final.split(':')[0];
+      return repository.differs.includes(commit) ? 'another tree' : 'the tree at HEAD';
+    }
     if (command === 'rev-parse') {
       const ref = final.replace('^{commit}', '');
       if (repository.refs.includes(ref)) return OTHER;
@@ -51,9 +58,6 @@ function fakeGit(change = {}) {
     if (command === 'status') return repository.status;
     if (command === 'merge-base') {
       return repository.ancestors.includes(args.at(-2)) ? '' : exit();
-    }
-    if (command === 'diff') {
-      return repository.differs.includes(args.at(-4)) ? exit() : '';
     }
     if (command === 'ls-tree') return repository.base === null ? '' : 'pins.json';
     if (command === 'cat-file' && args[0] === '-t') {
@@ -144,6 +148,31 @@ test('a pin of the base branch is never rewritten', () => {
   assert.deepEqual(problems({ base: gone }), []);
 });
 
+test('a pin of the base branch is never dropped while its plugin is listed', () => {
+  const base = JSON.stringify(pins());
+  const missing = problems({ base }, pins({ '0.2.0': NEW }));
+  assert.equal(missing.length, 2, missing.join('\n'));
+  assert.match(missing[1], /^pins\.json drops the commit of lulu-acme 0\.1\.0/);
+
+  // The changelog heading went, and `pinsText` dropped the pin with it.
+  const shorter = { version: 1, plugins: { 'lulu-acme': { versions: ['0.2.0'] } } };
+  one(
+    problems({ base }, pins({ '0.2.0': NEW }), shorter),
+    /^lulu-acme 0\.1\.0 is pinned and no longer listed: a release is never removed/,
+  );
+
+  // The plugin left the registry.
+  assert.deepEqual(problems({ base }, { version: 1, commits: {} }, { plugins: {} }), []);
+});
+
+test('registry:pin stops rather than drop the pin of an unlisted version', () => {
+  const shorter = { version: 1, plugins: { 'lulu-acme': { versions: ['0.2.0'] } } };
+  assert.throws(
+    () => buildPins({ index: shorter, pins: pins(), git: fakeGit() }),
+    /lulu-acme 0\.1\.0 is pinned and no longer listed/,
+  );
+});
+
 test('the base branch is main without origin/main, and must be there and readable', () => {
   assert.deepEqual(problems({ refs: ['refs/heads/main'] }), []);
   one(problems({ refs: [] }), /no origin\/main or main/);
@@ -197,6 +226,70 @@ test('the file lists plugins by name and versions in the index order', () => {
 }
 `,
   );
+});
+
+/** A temporary folder, removed when the test `t` ends. */
+function scratch(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'pins-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('a changed submodule is a changed folder, even one a diff leaves out', (t) => {
+  const dir = scratch(t);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      env,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  const submodule = (commit) =>
+    git('update-index', '--add', '--cacheinfo', `160000,${commit},lulu-acme/vendor`);
+  const record = () =>
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'c');
+
+  git('init', '-q', '-b', 'main');
+  git('config', 'diff.ignoreSubmodules', 'all');
+  mkdirSync(join(dir, 'lulu-acme'));
+  const manifest = { name: 'lulu-acme', version: '0.1.0' };
+  writeFileSync(join(dir, 'lulu-acme', 'plugin.json'), JSON.stringify(manifest));
+  git('add', 'lulu-acme/plugin.json');
+  submodule(OLD);
+  record();
+  const listed = { plugins: { 'lulu-acme': { versions: ['0.1.0'] } } };
+  const file = pins({ '0.1.0': git('rev-parse', 'HEAD') });
+  assert.deepEqual(pinProblems({ index: listed, pins: file, git }), []);
+
+  submodule(NEW);
+  record();
+  one(pinProblems({ index: listed, pins: file, git }), /lulu-acme changed since 0\.1\.0/);
+});
+
+test('the checked-in file is a regular file with exactly the generated text', (t) => {
+  const listed = readJson(join(root, 'index.json'));
+  const text = readFileSync(join(root, 'pins.json'), 'utf8');
+  const dir = scratch(t);
+  const path = join(dir, 'pins.json');
+  const found = (written) => {
+    writeFileSync(path, written);
+    return treePinProblems(listed, { path });
+  };
+  assert.deepEqual(found(text), []);
+
+  const refused = /not the text the scripts write/;
+  one(found(text.replace('"version": 1,', '"version": 1.0,')), refused);
+  one(found(text.replace('"commits": {', '"commits": {},\n  "commits": {')), refused);
+  one(found(text + ' '.repeat(4 * 1024 * 1024)), refused);
+  one(found(text.trimEnd()), refused);
+
+  writeFileSync(join(dir, 'real.json'), text);
+  rmSync(path);
+  symlinkSync(join(dir, 'real.json'), path);
+  one(treePinProblems(listed, { path }), /not a regular file/);
+  rmSync(path);
+  one(treePinProblems(listed, { path }), /is missing/);
 });
 
 test('the real tree passes', () => {

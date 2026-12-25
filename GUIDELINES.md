@@ -37,6 +37,7 @@ lulu's code, and a plugin here is written in the language that fits it.
     names is `search`, not `web_search_exa`: the plugin's name already says whose
     it is. Every `server` in `dev.lulu/hooks.json` names a server of `mcp.json`.
 14. **`pins.json` is generated, and a pin is never rewritten.** It gives each
-    release the commit lulu installs. `moon run registry:release` or
+    release the commit lulu installs. While a plugin is in the registry, none of
+    its releases or pins is removed. `moon run registry:release` or
     `registry:pin` writes it; edit it by hand only to add a commit the script
     cannot find. A change to a plugin's files is a new version.

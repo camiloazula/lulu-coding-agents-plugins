@@ -1,5 +1,7 @@
 # The pinned lulu, cloned and built by scripts/lulu.mjs.
 /.cache/
+# moon writes it on every run; a release needs a clean tree.
+/.moon/cache/
 node_modules/
 # Built hook programs are never committed.
 **/dev.lulu/bin/

@@ -87,14 +87,32 @@ Write the new `## <version>` heading in the plugin's `CHANGELOG.md`, set the
 same version in any hook package (`package.json`, `Cargo.toml`,
 `pyproject.toml`), commit, then run
 `moon run registry:release -- <plugin> <version>` on a branch. It bumps
-`plugin.json`, runs `check`, rebuilds the index, commits and tags
-`<plugin>/v<version>`, then pins that commit in `pins.json` in a second commit.
+`plugin.json`, runs `check`, rebuilds the index and commits, pins that commit in
+`pins.json` in a second commit, then tags the first `<plugin>/v<version>`.
+
+The new version must be the changelog's first heading and newer than every pinned
+one. The script also refuses to go on when a released version has lost its
+heading: a release is never removed. It ends with the pin check of `moon run
+registry:check`. When you changed two plugins, release each one: the first run
+reports the second and exits non-zero until it is released too. When the script
+stops partway, it says how to go on.
 
 lulu installs the pinned commit, not the tag. So merge the pull request with a
 merge commit, never a squash or a rebase: both replace the pinned commit with
 another. For the same reason, bring the branch up to date by merging `main`, not
 by rebasing. Then push the tag. If the plugin must change after the release and
 before the merge, drop the release's commits and its tag, and release again.
+
+### A release that was squash or rebase merged
+
+`main` then holds copies of the release's commits, and not the pinned one, so
+`moon run registry:check` fails there: the pinned commit is not an ancestor of
+`HEAD`, or is not there at all in a fresh clone. Do not change `pins.json`. Open
+a second pull request from the original release branch into `main`, and merge it
+with a merge commit: that brings the pinned commit onto `main`, and the check
+passes again. If the branch was deleted, restore it from the merged pull request.
+
+### Adding a missing pin
 
 `moon run registry:pin` adds a pin that `pins.json` lacks: the tag's commit, or
 for the newest version the last commit of the plugin's folder. It never changes

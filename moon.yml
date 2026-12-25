@@ -93,6 +93,8 @@ tasks:
       - '/scripts/**/*'
       - '/index.json'
       - '/pins.json'
+      # The release test copies it into its repository.
+      - '/.gitignore'
     toolchains: 'system'
     options:
       runFromWorkspaceRoot: true

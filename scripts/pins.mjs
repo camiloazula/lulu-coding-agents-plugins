@@ -3,14 +3,15 @@
 // lulu installs a name from the commit `pins.json` gives for the version, so a
 // moved tag or a new commit on `main` does not change what a user gets. The
 // script adds the pins `index.json` lists and the file lacks. It keeps every
-// pin already there: a pin is never rewritten. A pin is a full 40-character
-// commit id, so the repository must use SHA-1.
+// pin already there: a pin is never rewritten, and it stops rather than drop
+// one. A pin is a full 40-character commit id, so the repository must use
+// SHA-1.
 //
 // `pinProblems` is what `node scripts/index.mjs --check` holds the file to.
 // Both need the full history, not a shallow clone.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from './lulu.mjs';
 import { isMain, readJson } from './plugins.mjs';
@@ -109,6 +110,9 @@ export function buildPins({
   pins = readPins(),
   git = repositoryGit,
 } = {}) {
+  // `pinsText` writes only listed versions, so it would drop these pins.
+  const dropped = brokenPins(pins.commits, pins.commits, listedIn(index));
+  if (dropped.length > 0) throw new Error(dropped.join('\n'));
   const commits = {};
   for (const [plugin, { versions }] of Object.entries(index.plugins)) {
     commits[plugin] = {};
@@ -152,14 +156,52 @@ function commitProblem({ plugin, version, commit, newest, git }) {
   if (manifest?.name !== plugin || manifest?.version !== version) {
     return `${pin}: plugin.json at ${commit} does not say ${plugin} ${version}`;
   }
-  if (version === newest && ask(git, 'diff', '--quiet', commit, 'HEAD', '--', plugin) === null) {
+  // Tree ids, not `git diff`: a diff can be told to leave submodules out.
+  const folder = (rev) => ask(git, 'rev-parse', '--verify', '--quiet', `${rev}:${plugin}`);
+  if (version === newest && folder(commit) !== folder('HEAD')) {
     return `${plugin} changed since ${version} was pinned: release a new version`;
   }
   return null;
 }
 
-/** The pins of `base` that `commits` gives another commit. */
-function rewrittenPins(commits, git, base) {
+/** The listed versions of a plugin of `index`, `undefined` for any other. */
+const listedIn = (index) => (plugin) =>
+  Object.hasOwn(index.plugins, plugin) ? index.plugins[plugin].versions : undefined;
+
+/**
+ * How `commits` breaks the pins of `before`: a release that is no longer listed,
+ * has lost its commit or has another one. `versionsOf` gives a plugin's listed
+ * versions, or `undefined` once it left the registry, which takes its pins with
+ * it.
+ */
+export function brokenPins(before, commits, versionsOf) {
+  const problems = [];
+  for (const [plugin, table] of Object.entries(before)) {
+    const listed = versionsOf(plugin);
+    if (listed === undefined) continue;
+    for (const [version, commit] of Object.entries(table)) {
+      const now = pinOf(commits, plugin, version);
+      if (!listed.includes(version)) {
+        problems.push(
+          `${plugin} ${version} is pinned and no longer listed: ` +
+            'a release is never removed, so keep its CHANGELOG.md heading',
+        );
+      } else if (now === undefined) {
+        problems.push(
+          `pins.json drops the commit of ${plugin} ${version}: a pin is never rewritten`,
+        );
+      } else if (now !== commit) {
+        problems.push(
+          `pins.json changes the commit of ${plugin} ${version}: a pin is never rewritten`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/** How `commits` breaks the pins of the `base` branch (`brokenPins`). */
+export function rewrittenPins(commits, versionsOf, git, base = baseRef(git)) {
   if (base === null) {
     return ['there is no origin/main or main to compare pins.json with'];
   }
@@ -172,18 +214,7 @@ function rewrittenPins(commits, git, base) {
     before = undefined;
   }
   if (!isTable(before)) return [`pins.json of ${base} cannot be read`];
-  const problems = [];
-  for (const [plugin, table] of Object.entries(before)) {
-    for (const [version, commit] of Object.entries(table)) {
-      const now = pinOf(commits, plugin, version);
-      if (now !== undefined && now !== commit) {
-        problems.push(
-          `pins.json changes the commit of ${plugin} ${version}: a pin is never rewritten`,
-        );
-      }
-    }
-  }
-  return problems;
+  return brokenPins(before, commits, versionsOf);
 }
 
 /** What is wrong with `pins` for the releases `index` lists. */
@@ -216,20 +247,35 @@ export function pinProblems({ index, pins, git, base = baseRef(git) }) {
       if (problem) problems.push(problem);
     }
   }
-  problems.push(...rewrittenPins(pins.commits, git, base));
+  problems.push(...rewrittenPins(pins.commits, listedIn(index), git, base));
   return problems;
 }
 
-/** The problems of the checked-in `pins.json` in this repository. */
-export function treePinProblems(index) {
-  if (!existsSync(pinsPath)) return ['pins.json is missing: run `moon run registry:pin`'];
+/**
+ * The problems of the checked-in `pins.json` in this repository. lulu reads the
+ * file more strictly than `JSON.parse` (no link, no repeated key, `1` and not
+ * `1.0`, at most 4 MiB), so it must be a regular file that holds exactly the
+ * text these scripts write.
+ */
+export function treePinProblems(index, { path = pinsPath, git = repositoryGit } = {}) {
+  let text;
   let pins;
   try {
-    pins = readJson(pinsPath);
+    if (!lstatSync(path).isFile()) return ['pins.json is not a regular file'];
+    text = readFileSync(path, 'utf8');
+    pins = JSON.parse(text);
   } catch (error) {
+    if (error.code === 'ENOENT') return ['pins.json is missing: run `moon run registry:pin`'];
     return [`pins.json cannot be read: ${error.message}`];
   }
-  return pinProblems({ index, pins, git: repositoryGit });
+  const problems = pinProblems({ index, pins, git });
+  if (isTable(pins?.commits) && text !== pinsText(index, pins.commits)) {
+    problems.push(
+      'pins.json is not the text the scripts write, so lulu may refuse it: ' +
+        'run `moon run registry:pin`, which rewrites it',
+    );
+  }
+  return problems;
 }
 
 if (isMain(import.meta.url)) {
