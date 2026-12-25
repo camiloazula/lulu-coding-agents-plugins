@@ -21,17 +21,33 @@ tasks:
       # index.json from `check`, which may run beside it).
       runInCI: false
 
+  # Add to pins.json the commit of every listed version it lacks. It never
+  # changes a pin that is there.
+  pin:
+    command: 'node'
+    args: ['scripts/pins.mjs']
+    toolchains: 'system'
+    options:
+      runFromWorkspaceRoot: true
+      # It reads git history, which moon does not hash.
+      cache: false
+      runInCI: false
+
   # CI: index.json is current, every plugin folder is a project with a
   # moon.yml, every plugin.json version has a changelog heading, every hook
   # package carries the plugin's version, an egress_proxy names a stdio
   # server of the plugin's mcp.json, every server name and alias tool follows
   # GUIDELINES 12 and 13 (scripts/names.mjs), and every search server's lib.mjs
-  # equals shared/search-server/lib.mjs.
+  # equals shared/search-server/lib.mjs, and pins.json gives every listed
+  # version the commit that holds it (scripts/pins.mjs; needs full history).
   check:
     command: 'node'
     args: ['scripts/index.mjs', '--check']
     inputs:
       - '/index.json'
+      - '/pins.json'
+      # Any file of a plugin: its folder must equal the newest pin's.
+      - '/*/**/*'
       - '/*/plugin.json'
       - '/*/mcp.json'
       - '/*/CHANGELOG.md'
@@ -48,6 +64,8 @@ tasks:
     toolchains: 'system'
     options:
       runFromWorkspaceRoot: true
+      # It reads git history, which moon does not hash.
+      cache: false
 
   # Copy shared/search-server/lib.mjs into every search plugin's server folder.
   # Run it after editing the shared library.
@@ -73,6 +91,8 @@ tasks:
     inputs:
       - '/shared/search-server/**/*'
       - '/scripts/**/*'
+      - '/index.json'
+      - '/pins.json'
     toolchains: 'system'
     options:
       runFromWorkspaceRoot: true

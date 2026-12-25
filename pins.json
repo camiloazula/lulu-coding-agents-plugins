@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "commits": {
+    "lulu-brave": {
+      "0.2.0": "26a0476eb5e71ff4834533ec0c751c7065a6da79",
+      "0.1.0": "2e290213c365b75a896ff7c9ab33b30de8afe4b9"
+    },
+    "lulu-chrome": {
+      "0.4.0": "98b9d7a3c991cdff360b146cdb2f7b0fe23e8f59",
+      "0.3.0": "1b2e743a68f54f770ff1c3fe2d38f91710f52661",
+      "0.2.0": "9629978248c0e91139d85f8d100dc85f59dce795",
+      "0.1.0": "44e848c75ca9c1be828ddfe4c87259e889f4fcd0"
+    },
+    "lulu-exa": {
+      "0.2.0": "26a0476eb5e71ff4834533ec0c751c7065a6da79",
+      "0.1.0": "2e290213c365b75a896ff7c9ab33b30de8afe4b9"
+    },
+    "lulu-playwright": {
+      "0.3.0": "1c8b2704d5eac1adfdbb63a53dc082bb32d51e1b",
+      "0.2.0": "8654efff87148a23622d57bdbd952e189a8a6216",
+      "0.1.0": "9629978248c0e91139d85f8d100dc85f59dce795"
+    },
+    "lulu-tavily": {
+      "0.2.0": "26a0476eb5e71ff4834533ec0c751c7065a6da79",
+      "0.1.0": "2e290213c365b75a896ff7c9ab33b30de8afe4b9"
+    }
+  }
+}
