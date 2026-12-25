@@ -19,7 +19,7 @@ lulu's code, and a plugin here is written in the language that fits it.
    version in `args`. Bumping it is a minor release.
 7. **A plugin only makes lulu stricter.** It does not ask for more power than it
    needs, and its README says what it cannot do.
-8. **Camilo owns what decides safety.** The root (toolchain, index, scripts),
+8. **Camilo owns what decides safety.** The root (toolchain, index, pins, scripts),
    new plugin folders and every `dev.lulu/hooks.json` (what a plugin may
    intercept or proxy) are owned by `@camiloazula`.
 9. **Official is a review promise.** Being here gives a plugin no extra power in
@@ -36,3 +36,7 @@ lulu's code, and a plugin here is written in the language that fits it.
 13. **A tool name does not repeat the vendor.** The tool a `web_search` alias
     names is `search`, not `web_search_exa`: the plugin's name already says whose
     it is. Every `server` in `dev.lulu/hooks.json` names a server of `mcp.json`.
+14. **`pins.json` is generated, and a pin is never rewritten.** It gives each
+    release the commit lulu installs. `moon run registry:release` or
+    `registry:pin` writes it; edit it by hand only to add a commit the script
+    cannot find. A change to a plugin's files is a new version.
