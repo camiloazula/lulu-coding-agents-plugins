@@ -15,11 +15,13 @@ lulu plugin add lulu-chrome
 ```
 
 lulu ships this repository as its default source. A bare name is looked up in
-[`index.json`](index.json), the repository is cloned with your own git
-credentials, and the plugin's folder is installed and checked. The repository
-is private for now, so you need access to it. `lulu plugin add
-'<url>#lulu-chrome@v0.1.0'` installs one release (the git tag
-`lulu-chrome/v0.1.0`).
+[`index.json`](index.json), the release's commit is read from
+[`pins.json`](pins.json), that commit is fetched with your own git, and the
+plugin's folder is installed and checked. Installs are pinned by commit: a
+moved tag or a newer `main` does not change what you get.
+`lulu plugin add lulu-chrome@0.3.0` installs an older release the same way. An
+address you type (`'<url>#lulu-chrome@v0.3.0'`) is fetched by its git tag, not
+by the pin. A lulu from before `pins.json` takes a bare name from `main`.
 
 An official plugin is trusted no more than any other: lulu pins it by content
 hash and asks about a project plugin before it loads. Official is a promise
@@ -39,6 +41,7 @@ that someone reviewed it.
 
 - `index.json` is generated from the folders (`moon run registry:index`) and
   checked in. lulu reads it for `plugin add` and `plugin search`.
+- `pins.json` gives each listed version its commit. A release writes it.
 - `.prototools` pins the toolchains (`proto use` installs them). `moon` runs
   the tasks. `LULU_REV` pins the lulu whose `lulu plugin check` accepts a
   plugin.

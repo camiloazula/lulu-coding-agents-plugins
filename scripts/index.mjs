@@ -6,8 +6,9 @@
 // and also asserts what the folders must satisfy (every hook package carries
 // the plugin's version; an `egress_proxy` names a stdio server; names follow
 // lulu's short-name rules; every search server's `lib.mjs` equals the shared
-// source), then exits 1 on any difference. CI runs `--check`; a person runs it
-// without.
+// source) and that `pins.json` gives every listed version its commit
+// (`pins.mjs`), then exits 1 on any difference. CI runs `--check`; a person
+// runs it without.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +24,7 @@ import {
   releasedVersions,
 } from './plugins.mjs';
 import { pluginNameProblems } from './names.mjs';
+import { treePinProblems } from './pins.mjs';
 import { syncProblems } from './search-server.mjs';
 
 const indexPath = join(root, 'index.json');
@@ -73,6 +75,8 @@ if (isMain(import.meta.url)) {
   if (process.argv.includes('--check')) {
     const current = existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : '';
     if (current !== text) problems.push('index.json is stale: run `moon run registry:index`');
+    // Not in `build()`: a release builds the index before its pin exists.
+    problems.push(...treePinProblems(JSON.parse(text)));
     for (const problem of problems) console.error(problem);
     process.exit(problems.length === 0 ? 0 : 1);
   }
